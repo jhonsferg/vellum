@@ -29,8 +29,20 @@ NINJA_TARGETS = [
 ]
 
 
-def run(args: list[str], cwd: Path) -> None:
-    subprocess.run(args, cwd=cwd, check=True)
+def run(args: list[str], cwd: Path, env: dict[str, str] | None = None) -> None:
+    subprocess.run(args, cwd=cwd, env=env, check=True)
+
+
+def ninja_env(out_dir: Path) -> dict[str, str] | None:
+    """Environment in which Skia's build commands find "python3" on Windows."""
+    if sys.platform != "win32":
+        return None
+    # Its toolchain calls "python3" by name, which Windows installations do not
+    # provide: put one in front of PATH that runs this interpreter.
+    shim = out_dir / "shim"
+    shim.mkdir(exist_ok=True)
+    (shim / "python3.cmd").write_text(f'@"{sys.executable}" %*\n', encoding="oem")
+    return {**os.environ, "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}"}
 
 
 def render_args_gn(out_dir: Path) -> None:
@@ -65,10 +77,13 @@ def main() -> int:
         raise RuntimeError(f"No se encontró {gn_bin} — ejecuta fetch_skia.py primero (bin/fetch-gn)")
 
     print(f"[build_skia] gn gen out/{args.config}...")
-    run([str(gn_bin), "gen", f"out/{args.config}"], cwd=SKIA_DIR)
+    # Skia's .gn file asks for "python3", which Windows installations do not provide.
+    run([str(gn_bin), "gen", f"out/{args.config}", f"--script-executable={sys.executable}"],
+        cwd=SKIA_DIR)
 
     print(f"[build_skia] ninja -C out/{args.config} {' '.join(NINJA_TARGETS)}...")
-    run(["ninja", "-C", f"out/{args.config}", *NINJA_TARGETS], cwd=SKIA_DIR)
+    run(["ninja", "-C", f"out/{args.config}", *NINJA_TARGETS], cwd=SKIA_DIR,
+        env=ninja_env(out_dir))
 
     print("[build_skia] Listo.")
     return 0

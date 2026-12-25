@@ -43,6 +43,14 @@ function Update-PathFromRegistry {
         [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + $env:Path
 }
 
+function Test-Python {
+    # On a fresh Windows `python` is a Store alias that only writes an error, which
+    # must not stop the script.
+    $ErrorActionPreference = 'Continue'
+    (Get-Command python -ErrorAction SilentlyContinue) -and
+        ("$(& python --version 2>&1)" -match 'Python 3')
+}
+
 function Find-VisualStudio {
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     if (-not (Test-Path $vswhere)) { return $null }
@@ -66,7 +74,7 @@ function Find-Vcpkg {
 # name, how to detect it, winget package
 $tools = @(
     @{ Name = 'git'; Test = { Get-Command git -ErrorAction SilentlyContinue }; Id = 'Git.Git' }
-    @{ Name = 'python'; Test = { (Get-Command python -ErrorAction SilentlyContinue) -and ((& python --version 2>&1) -match 'Python 3') }; Id = 'Python.Python.3.12' }
+    @{ Name = 'python'; Test = { Test-Python }; Id = 'Python.Python.3.12' }
     @{ Name = 'cmake'; Test = { Get-Command cmake -ErrorAction SilentlyContinue }; Id = 'Kitware.CMake' }
     @{ Name = 'ninja'; Test = { Get-Command ninja -ErrorAction SilentlyContinue }; Id = 'Ninja-build.Ninja' }
     # Skia's Windows arguments expect LLVM in this folder (cmake/skia/args.windows.gn.in).
@@ -116,6 +124,15 @@ cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
     if ($_ -match '^([^=]+)=(.*)$') { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] }
 }
 $env:Path = "$env:ProgramFiles\LLVM\bin;$env:Path"
+# winget puts links to win_bison and win_flex on PATH, and through a link win_bison
+# does not find its data folder: use the folder of the package.
+$bison = (Get-Command win_bison).Source
+if ($bison -like '*\WinGet\Links\*') {
+    $packages = Join-Path (Split-Path (Split-Path $bison)) 'Packages'
+    $real = Get-ChildItem "$packages\WinFlexBison*" -Recurse -Filter win_bison.exe |
+        Select-Object -First 1
+    if ($real) { $env:Path = "$($real.DirectoryName);$env:Path" }
+}
 $env:VCPKG_ROOT = $vcpkg
 # Skia has paths longer than Windows allows by default. Only for this run.
 $env:GIT_CONFIG_COUNT = '1'
@@ -136,6 +153,8 @@ Step "Configuring ($Preset)"
 Run cmake --preset $Preset "-DPATCH_PROGRAM=$($patch -replace '\\', '/')"
 
 Step 'Building'
+# CTest reads the test names, some with accents, with the console code page.
+chcp 65001 | Out-Null
 Run cmake --build --preset $Preset
 
 if (-not $SkipTests -and $Preset -eq 'windows-dev') {
