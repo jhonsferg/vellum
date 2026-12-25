@@ -225,7 +225,7 @@ void Application::menu_command(int id) {
             toggle_autosave();
             break;
         case Menu::kSpellOff:
-            set_spelling("no");
+            set_spelling("off");
             break;
         case Menu::kLangEs:
             set_interface_language("es");
@@ -234,7 +234,7 @@ void Application::menu_command(int id) {
             set_interface_language("en");
             break;
         case Menu::kLangSystem:
-            set_interface_language("sistema");
+            set_interface_language("system");
             break;
         case Menu::kCopyHtml:
             copy_as_html();
@@ -252,13 +252,13 @@ void Application::menu_command(int id) {
             toggle_live_editing();
             break;
         case Menu::kThemeSystem:
-            save_setting("tema", "sistema");
+            save_setting("appearance.theme", "system");
             break;
         case Menu::kThemeLight:
-            save_setting("tema", "claro");
+            save_setting("appearance.theme", "light");
             break;
         case Menu::kThemeDark:
-            save_setting("tema", "oscuro");
+            save_setting("appearance.theme", "dark");
             break;
         case Menu::kNextTab:
             activate_tab((active_tab_index_ + 1) % tabs_.size());
@@ -309,8 +309,8 @@ void Application::sync_menu() {
     custom_menu_.set_checked(Menu::kFocus, focus_mode_);
     custom_menu_.set_checked(Menu::kLangEs, config_.language == "es");
     custom_menu_.set_checked(Menu::kLangEn, config_.language == "en");
-    custom_menu_.set_checked(Menu::kLangSystem, config_.language == "sistema");
-    custom_menu_.set_checked(Menu::kSpellOff, config_.spelling == "no");
+    custom_menu_.set_checked(Menu::kLangSystem, config_.language == "system");
+    custom_menu_.set_checked(Menu::kSpellOff, config_.spelling == "off");
     for (size_t i = 0; i < dictionaries_.size(); ++i) {
         custom_menu_.set_checked(Menu::kSpellFirst + static_cast<int>(i),
                                  config_.spelling == dictionaries_[i].code);
@@ -340,7 +340,7 @@ void Application::sync_menu() {
 void Application::toggle_serif() {
     const std::string& serif = render::preferred_serif();
     const bool on = config_.font != serif;
-    save_setting("fuente", on ? serif : std::string("sans-serif"));
+    save_setting("appearance.font", on ? serif : std::string("sans-serif"));
 }
 
 void Application::open_palette(bool headings_only) {
