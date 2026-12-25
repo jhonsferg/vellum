@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=vellum
+GenericName=Markdown Viewer
+GenericName[es]=Visor de Markdown
+Comment=View and edit Markdown documents
+Comment[es]=Ver y editar documentos Markdown
+Exec=vellum %F
+Icon=vellum
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/markdown;text/x-markdown;
+Keywords=markdown;md;
+StartupWMClass=vellum
