@@ -1,0 +1,33 @@
+# Local package: builds the working tree this file is in.
+#   cd packaging/arch && makepkg -si
+# The first build downloads and compiles Skia (several GB).
+pkgname=vellum
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Visor y editor de Markdown nativo, dibujado con Skia sobre Vulkan"
+arch=('x86_64')
+license=('MIT' 'EPL-2.0' 'OFL-1.1' 'MPL-1.1' 'MPL-2.0' 'GPL-2.0-or-later' 'GPL-3.0-only' 'LGPL-3.0-only' 'BSD-3-Clause' 'custom')
+depends=('sdl3' 'vulkan-icd-loader' 'curl' 'fontconfig' 'freetype2' 'expat' 'libjpeg-turbo' 'libwebp'
+         'glibc' 'libstdc++' 'libgcc' 'hicolor-icon-theme')
+makedepends=('cmake' 'ninja' 'git' 'python' 'bison' 'flex' 'patch' 'vulkan-headers')
+# Skia is linked statically and without LTO.
+options=('!lto' '!debug')
+optdepends=('nautilus-python: "Open with Vellum" in the menu of GNOME Files'
+            'python-caja: "Open with Vellum" in the menu of Caja'
+            'python: vellum-thunar-action, the same for Thunar')
+source=()
+
+build() {
+    # No paths of the build machine inside the executable.
+    export CFLAGS="$CFLAGS -ffile-prefix-map=$srcdir=."
+    export CXXFLAGS="$CXXFLAGS -ffile-prefix-map=$srcdir=. -ffile-prefix-map=$startdir/../..=."
+    cmake -S "$startdir/../.." -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DVELLUM_BUILD_TESTS=OFF
+    cmake --build "$srcdir/build"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build" --component vellum
+}
