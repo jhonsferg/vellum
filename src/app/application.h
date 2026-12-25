@@ -13,13 +13,14 @@
 #include <string>
 #include <vector>
 
-#include "app/config.h"
+#include "app/config_manager.h"
 #include "app/document_tab.h"
 #include "app/file_tree.h"
 #include "app/history.h"
 #include "app/recent_files.h"
 #include "app/recovery.h"
 #include "app/session.h"
+#include "app/storage.h"
 #include "app/worker.h"
 #include "editor/folder_search.h"
 #include "editor/format.h"
@@ -252,12 +253,12 @@ class Application {
     void navigate(int direction);
 
     // --- Preferences (application_config.cpp) ---
-    [[nodiscard]] std::string config_path() const;
+    [[nodiscard]] std::string config_path() const { return settings_.file().string(); }
     void load_config();
     void apply_config();
     void update_margin();
     void open_config();
-    bool save_setting(const char* key, const std::string& value);
+    bool save_setting(const char* key, const ConfigValue& value);
     void cycle_theme();
 
     // --- Enlarged diagram (application_diagram.cpp) ---
@@ -322,8 +323,6 @@ class Application {
     std::vector<DocumentTab> tabs_;
     size_t active_tab_index_ = 0;
 
-    // Configuration directory, used for the recent files.
-    std::string config_dir_;
     std::unique_ptr<Recovery> recovery_;
     uint64_t next_tab_id_ = 0;
     Session session_;
@@ -375,8 +374,9 @@ class Application {
     std::vector<size_t> outline_targets_;  // block (view) or offset (editor)
     History history_;
     std::optional<DiagramView> diagram_view_;
-    Config config_;
-    std::string config_text_;
+    const Storage storage_ = Storage::standard();
+    ConfigManager settings_{storage_.config_file()};
+    const Config& config_ = settings_.get();
     bool allow_remote_ = true;
     std::optional<size_t> dragged_tab_;
     float tab_press_x_ = 0.0F;
