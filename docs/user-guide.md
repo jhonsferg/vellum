@@ -1,7 +1,7 @@
 # vellum user guide
 
 Menu names are given in English. The interface starts in Spanish; change it with
-**Ver → Idioma → English** or with `idioma = en` in the [settings](#settings).
+**Ver → Idioma → English** or with `language = "en"` in the [settings](#settings).
 
 ## Contents
 
@@ -176,7 +176,7 @@ Double click a diagram to enlarge it; the wheel zooms, dragging moves it and `Es
 ## Images
 
 Local paths are relative to the document. Remote images are downloaded in the background; turn
-them off with **View → Remote images** or `imagenes_remotas = no`.
+them off with **View → Remote images** or `remote_images = false`.
 
 In the editor you can paste an image from the clipboard (it is saved in an `imagenes/` folder
 next to the document, which must have been saved first) or drop an image file onto the text.
@@ -201,30 +201,42 @@ and Indonesian. Add others as Hunspell files in `~/.config/vellum/dictionaries/<
 
 ## Settings
 
-`Ctrl+,` opens `~/.config/vellum/config` (`%APPDATA%\vellum\config` on Windows); changes apply
-when you save it. The keys and most
-values are Spanish words.
+`Ctrl+,` opens `~/.config/vellum/config.toml` (`%APPDATA%\vellum\config.toml` on Windows);
+changes apply when you save it. It is [TOML](https://toml.io), and the menus change only the
+value concerned: your comments stay. A value that is not understood keeps its default, and a
+file that is not valid TOML changes nothing until it is fixed.
 
-| Key | Meaning | Values (default first) |
-|---|---|---|
-| `tema` | theme | `sistema` (system), `claro` (light), `oscuro` (dark) |
-| `idioma` | interface language | `es`, `en`, `sistema` |
-| `fuente` | text font | a family name (`sans-serif`) |
-| `fuente_mono` | code font | a family name (`monospace`) |
-| `tamano` | font size | `16` (8 to 48) |
-| `interlineado` | line height | `1.55` (1 to 3) |
-| `margen` | side margin | `24` (8 to 400) |
-| `ancho_lectura` | maximum text width | `860`; `0` uses the window |
-| `imagenes_remotas` | download remote images | `si` (yes), `no` |
-| `autoguardado` | auto save | `no`, `si` |
-| `corrector` | spell checker | `no`, or a language code such as `es`, `en`, `fr` |
+| Table | Key | Meaning | Values (default first) |
+|---|---|---|---|
+| `appearance` | `theme` | theme | `"system"`, `"light"`, `"dark"` |
+| `appearance` | `font` | text font | a family name (`"sans-serif"`) |
+| `appearance` | `monospace_font` | code font | a family name (`"monospace"`) |
+| `appearance` | `font_size` | font size | `16` (8 to 48) |
+| `appearance` | `line_height` | line height | `1.55` (1 to 3) |
+| `appearance` | `margin` | side margin | `24` (8 to 400) |
+| `appearance` | `reading_width` | maximum text width | `860`; `0` uses the window |
+| `editor` | `autosave` | auto save | `false`, `true` |
+| `editor` | `spelling` | spell checker | `"off"`, or a language code such as `"es"`, `"en"` |
+| `general` | `language` | interface language | `"es"`, `"en"`, `"system"` |
+| `network` | `remote_images` | download remote images | `true`, `false` |
 
-```ini
-tema = oscuro
-idioma = en
-tamano = 17
-corrector = en
+```toml
+[appearance]
+theme = "dark"
+font_size = 17
+
+[editor]
+spelling = "en"
+
+[general]
+language = "en"
 ```
+
+What vellum remembers is kept apart from the settings, in `~/.local/state/vellum`
+(`%LOCALAPPDATA%\vellum\state` on Windows): the session, the recent files and the copies of
+unsaved work. Words added to the spell checker are in `dictionary.txt`, beside the settings.
+Files from an earlier version are converted on the first run, and the old settings stay as
+`config.old`.
 
 The bundled fonts are Inter, JetBrains Mono, Source Serif 4, Noto Color Emoji and Noto Sans for
 other scripts, so documents look the same on every system.
