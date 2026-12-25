@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+# Dolphin (KDE Plasma): "Open with Vellum" at the top level of the context menu.
+[Desktop Entry]
+Type=Service
+MimeType=text/markdown;text/x-markdown;
+Actions=openWithVellum;
+X-KDE-Priority=TopLevel
+
+[Desktop Action openWithVellum]
+Name=Open with Vellum
+Name[es]=Abrir con Vellum
+Icon=vellum
+Exec=vellum %F
