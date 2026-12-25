@@ -46,7 +46,7 @@ constexpr size_t kMaxClosed = 20;
 
 void Application::load_session() {
     std::string error;
-    if (const auto text = read_text(config_dir_ + "/session.txt", error)) {
+    if (const auto text = read_text(storage_.session_file().string(), error)) {
         session_ = Session::parse(*text);
     }
     outline_open_ = session_.outline;
@@ -97,7 +97,7 @@ void Application::save_session() {
     // them again so as not to undo what it saved meanwhile.
     if (!remember_tabs_) {
         std::string error;
-        if (const auto text = read_text(config_dir_ + "/session.txt", error)) {
+        if (const auto text = read_text(storage_.session_file().string(), error)) {
             const Session saved = Session::parse(*text);
             session_.tabs = saved.tabs;
             session_.active = saved.active;
@@ -133,7 +133,12 @@ void Application::save_session() {
     session_.live_editing = live_editing_;
     session_.files_panel = outline_.section() == ui::OutlinePanel::Section::Files;
     std::string text = session_.serialize();
-    if (text != saved_session_ && write_atomic(config_dir_ + "/session.txt", text, true).empty()) {
+    if (text == saved_session_) {
+        return;
+    }
+    std::error_code ignored;
+    std::filesystem::create_directories(storage_.state, ignored);
+    if (write_atomic(storage_.session_file().string(), text, true).empty()) {
         saved_session_ = std::move(text);
     }
 }
