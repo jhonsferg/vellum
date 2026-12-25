@@ -487,7 +487,9 @@ bool vmd_parser_run(VmdArena* arena, VmdNode* root, const char* text, size_t len
     MD_PARSER parser;
     memset(&parser, 0, sizeof(parser));
     parser.abi_version = 0;
-    parser.flags = MD_DIALECT_GITHUB | MD_FLAG_LATEXMATHSPANS;
+    // vellum draws alerts and footnotes itself: md4c's own versions stay off.
+    parser.flags =
+        (MD_DIALECT_GITHUB & ~(MD_FLAG_ADMONITIONS | MD_FLAG_FOOTNOTES)) | MD_FLAG_LATEXMATHSPANS;
     parser.enter_block = on_enter_block;
     parser.leave_block = on_leave_block;
     parser.enter_span = on_enter_span;
