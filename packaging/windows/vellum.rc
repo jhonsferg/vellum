@@ -1,0 +1,18 @@
+1 ICON "vellum.ico"
+
+// Text of the context menu entry (installer.cmake points at it by number), so
+// that Explorer shows it in the language of each user. English is also what
+// any language without its own text falls back to.
+#define VELLUM_OPEN_WITH 101
+
+LANGUAGE 0x09, 0x01  // English
+STRINGTABLE
+BEGIN
+    VELLUM_OPEN_WITH "Open with Vellum"
+END
+
+LANGUAGE 0x0A, 0x00  // Spanish, any country
+STRINGTABLE
+BEGIN
+    VELLUM_OPEN_WITH "Abrir con Vellum"
+END
