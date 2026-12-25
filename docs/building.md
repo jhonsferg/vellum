@@ -94,8 +94,8 @@ Other presets: `dev-asan` (AddressSanitizer and UBSan) and `release`.
 
 Graphviz is downloaded at configure time, patched with
 [`graphviz-leaks.patch`](../cmake/patches/graphviz-leaks.patch) (without it, `dot` leaks a few
-KB per diagram) and linked statically. md4c is compiled from a patched copy that fixes a double
-free when memory runs out ([`apply-md4c.cmake`](../cmake/patches/apply-md4c.cmake)).
+KB per diagram) and linked statically. md4c is compiled from a patched copy that lets a table interrupt a
+paragraph, as GitHub does ([`apply-md4c.cmake`](../cmake/patches/apply-md4c.cmake)).
 
 ## Install
 
