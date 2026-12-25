@@ -1,0 +1,205 @@
+Free the memory that the dot layout engine leaks (Graphviz 16.1.3).
+
+- Virtual edges unlinked from the fast graph were never freed: keep a list of
+  them in the root graph and release what is left in dot_cleanup().
+- The crossing matrix of a rank was reallocated without freeing the previous
+  one, and the ones of cluster graphs were never freed. The pointer stays valid
+  until dot_cleanup(), because flat_edges() tests it.
+
+--- a/lib/common/types.h
++++ b/lib/common/types.h
+@@ -277,6 +277,8 @@
+ /// @{
+     typedef struct Agraphinfo_t {
+ 	Agrec_t hdr;
++	/* dot: head of that list, only used in the root graph */
++	struct Agedge_s *vedges;
+ 	/* to generate code */
+ 	layout_t *drawing;
+ 	textlabel_t *label;	/* if the cluster has a title */
+@@ -542,6 +544,8 @@
+ /// @{
+     typedef struct Agedgeinfo_t {
+ 	Agrec_t hdr;
++	/* dot: list of the virtual edges it allocated, to free them all */
++	struct Agedge_s *vnext, **vslot;
+ 	splines *spl;
+ 	port tail_port;
+ 	port head_port;
+@@ -581,6 +585,9 @@
+ #define ED_cutvalue(e) (((Agedgeinfo_t*)AGDATA(e))->cutvalue)
+ #define ED_edge_type(e) (((Agedgeinfo_t*)AGDATA(e))->edge_type)
+ #define ED_compound(e) (((Agedgeinfo_t*)AGDATA(e))->compound)
++#define ED_vnext(e) (((Agedgeinfo_t*)AGDATA(e))->vnext)
++#define ED_vslot(e) (((Agedgeinfo_t*)AGDATA(e))->vslot)
++#define GD_vedges(g) (((Agraphinfo_t*)AGDATA(g))->vedges)
+ #define ED_adjacent(e) (((Agedgeinfo_t*)AGDATA(e))->adjacent)
+ #define ED_factor(e) (((Agedgeinfo_t*)AGDATA(e))->factor)
+ #define ED_gui_state(e) (((Agedgeinfo_t*)AGDATA(e))->gui_state)
+--- a/lib/dotgen/dotprocs.h
++++ b/lib/dotgen/dotprocs.h
+@@ -58,6 +58,8 @@
+ void merge_chain(Agraph_t *, Agedge_t *, Agedge_t *, bool);
+ void merge_oneway(Agedge_t *, Agedge_t *);
+ Agedge_t *new_virtual_edge(Agnode_t *, Agnode_t *, Agedge_t *);
++extern void free_virtual_edge(Agedge_t *);
++extern void free_matrix(adjmatrix_t *);
+ bool nonconstraint_edge(Agedge_t *);
+ void other_edge(Agedge_t *);
+ void rank1(graph_t *g);
+--- a/lib/dotgen/fastgr.c
++++ b/lib/dotgen/fastgr.c
+@@ -150,9 +150,28 @@
+     ED_count(e) = 1;
+     ED_minlen(e) = 1;
+   }
++
++  /* Edges are unlinked from the fast graph in several places without being
++   * freed, so remember every one of them in the root graph. */
++  edge_t **head = &GD_vedges(agroot(u));
++  ED_vnext(e) = *head;
++  ED_vslot(e) = head;
++  if (*head)
++    ED_vslot(*head) = &ED_vnext(e);
++  *head = e;
+   return e;
+ }
+ 
++void free_virtual_edge(edge_t *e) {
++  if (ED_vslot(e)) { // auxiliary edges are not in the list
++    *ED_vslot(e) = ED_vnext(e);
++    if (ED_vnext(e))
++      ED_vslot(ED_vnext(e)) = ED_vslot(e);
++  }
++  free(e->base.data);
++  free(e);
++}
++
+ edge_t *virtual_edge(node_t *u, node_t *v, edge_t *orig) {
+   return fast_edge(new_virtual_edge(u, v, orig));
+ }
+--- a/lib/dotgen/dotinit.c
++++ b/lib/dotgen/dotinit.c
+@@ -121,14 +121,12 @@
+     for (size_t i = ND_in(n).size - 1; i != SIZE_MAX; i--) {
+ 	e = ND_in(n).list[i];
+ 	delete_fast_edge(e);
+-	free(e->base.data);
+-	free(e);
++	free_virtual_edge(e);
+     }
+     for (size_t i = ND_out(n).size - 1; i != SIZE_MAX; i--) {
+ 	e = ND_out(n).list[i];
+ 	delete_fast_edge(e);
+-	free(e->base.data);
+-	free(e);
++	free_virtual_edge(e);
+     }
+ }
+ 
+@@ -165,8 +163,10 @@
+ 
+     free_list(GD_comp(g));
+     if (GD_rank(g)) {
+-	for (i = GD_minrank(g); i <= GD_maxrank(g); i++)
++	for (i = GD_minrank(g); i <= GD_maxrank(g); i++) {
+ 	    free(GD_rank(g)[i].av);
++	    free_matrix(GD_rank(g)[i].flat); // clusters keep theirs until here
++	}
+ 	if (GD_minrank(g) == -1)
+ 	    free(GD_rank(g)-1);
+ 	else
+@@ -190,6 +190,11 @@
+ 	}
+ 	dot_cleanup_node(n);
+     }
++    /* whatever was unlinked from the fast graph along the way */
++    if (g == agroot(g)) {
++	while (GD_vedges(g))
++	    free_virtual_edge(GD_vedges(g));
++    }
+     dot_cleanup_graph(g);
+ }
+ 
+--- a/lib/dotgen/cluster.c
++++ b/lib/dotgen/cluster.c
+@@ -249,12 +249,11 @@
+     /* remove the entire chain */
+     while ((e = ND_out(v).list[0])) {
+       delete_fast_edge(e);
+-      free(e->base.data);
+-      free(e);
++      free_virtual_edge(e);
+     }
+     while ((e = ND_in(v).list[0])) {
+       delete_fast_edge(e);
+-      free(e);
++      free_virtual_edge(e);
+     }
+     delete_fast_node(dot_root(g), v);
+     free(ND_in(v).list);
+--- a/lib/dotgen/rank.c
++++ b/lib/dotgen/rank.c
+@@ -144,16 +144,14 @@
+     edge_t *const current = LIST_GET(&to_free, i);
+     if (current != previous) {
+       if (previous != NULL) {
+-        free(previous->base.data);
++        free_virtual_edge(previous);
+       }
+-      free(previous);
+       previous = current;
+     }
+   }
+   if (previous != NULL) {
+-    free(previous->base.data);
++    free_virtual_edge(previous);
+   }
+-  free(previous);
+   LIST_FREE(&to_free);
+ 
+   free(GD_comp(g).list);
+--- a/lib/dotgen/mincross.c
++++ b/lib/dotgen/mincross.c
+@@ -147,7 +147,6 @@
+ /// @return A constructed matrix
+ static adjmatrix_t *new_matrix(size_t initial_rows, size_t initial_columns);
+ 
+-static void free_matrix(adjmatrix_t *p);
+ static int ordercmpf(const void *, const void *);
+ static int64_t ncross(void);
+ #ifdef DEBUG
+@@ -410,7 +409,7 @@
+   return rv;
+ }
+ 
+-static void free_matrix(adjmatrix_t *p) {
++void free_matrix(adjmatrix_t *p) {
+   if (p) {
+     free(p->data);
+     free(p);
+@@ -844,13 +843,13 @@
+         for (j = 0; (e = ND_flat_out(v).list[j]); j++)
+           if (ED_edge_type(e) == FLATORDER) {
+             delete_flat_edge(e);
+-            free(e->base.data);
+-            free(e);
++            free_virtual_edge(e);
+             j--;
+           }
+       }
+     }
+-    free_matrix(GD_rank(g)[r].flat);
++    // the matrix is kept: flat_edges() tests the pointer later, and
++    // dot_cleanup() releases it
+   }
+   if (Verbose)
+     fprintf(stderr, "mincross %s: %" PRId64 " crossings, %.2f secs.\n",
+@@ -1085,6 +1084,7 @@
+       ND_onstack(v) = false;
+       ND_low(v) = i;
+       if (ND_flat_out(v).size > 0 && !flat) {
++        free_matrix(GD_rank(g)[r].flat); // left over from a previous pass
+         GD_rank(g)[r].flat =
+             new_matrix((size_t)GD_rank(g)[r].n, (size_t)GD_rank(g)[r].n);
+         flat = true;
