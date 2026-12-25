@@ -1,0 +1,12 @@
+{
+  "name": "vellum",
+  "version-string": "0.1.0",
+  "dependencies": [
+    { "name": "sdl3", "features": ["vulkan"] },
+    { "name": "curl", "default-features": false, "features": ["ssl"] },
+    { "name": "freetype", "default-features": false },
+    "expat",
+    "pkgconf",
+    "vulkan"
+  ]
+}
