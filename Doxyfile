@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# API reference of vellum:  mkdir -p build && doxygen Doxyfile   (output in build/doxygen/)
+PROJECT_NAME           = vellum
+PROJECT_BRIEF          = "Native, GPU-accelerated Markdown viewer and editor"
+OUTPUT_DIRECTORY       = build/doxygen
+CREATE_SUBDIRS         = NO
+OUTPUT_LANGUAGE        = English
+INPUT                  = include src
+FILE_PATTERNS          = *.h *.hpp
+RECURSIVE              = YES
+STRIP_FROM_PATH        = .
+JAVADOC_AUTOBRIEF      = YES
+OPTIMIZE_OUTPUT_FOR_C  = NO
+EXTRACT_ALL            = NO
+EXTRACT_STATIC         = YES
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
