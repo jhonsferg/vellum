@@ -177,7 +177,7 @@ void Application::toggle_live_editing() {
 void Application::find_spelling_dictionaries() {
     dictionaries_ =
         editor::find_dictionaries({render::bundled_fonts_folder().parent_path() / "dictionaries",
-                                   fs::path(config_dir_) / "dictionaries"});
+                                   storage_.config / "dictionaries"});
     // By name; a leading accent does not send it to the end of the list.
     const auto key = [this](const editor::Dictionary& dictionary) {
         std::string name = dictionary_name(dictionary.code);
@@ -235,7 +235,7 @@ void Application::apply_spelling() {
     const auto found =
         std::ranges::find(dictionaries_, config_.spelling, &editor::Dictionary::code);
     if (found == dictionaries_.end()) {
-        if (config_.spelling != "no") {
+        if (config_.spelling != "off") {
             notify(tr("No se encontró el diccionario"));
         }
         speller_ = editor::SpellChecker();
@@ -243,7 +243,7 @@ void Application::apply_spelling() {
         return;
     }
     worker_->post([this, marks, dictionary = *found,
-                   personal = fs::path(config_dir_) / "diccionario.txt"]() -> Worker::Done {
+                   personal = storage_.dictionary_file()]() -> Worker::Done {
         auto loaded = std::make_shared<editor::SpellChecker>();
         loaded->load(dictionary, personal);
         return [this, marks, loaded, code = dictionary.code] {
@@ -260,9 +260,9 @@ void Application::apply_spelling() {
 }
 
 void Application::set_spelling(const std::string& code) {
-    if (save_setting("corrector", code)) {
-        notify(code == "no" ? std::string(tr("Corrector desactivado"))
-                            : tr("Corrector: ") + dictionary_name(code));
+    if (save_setting("editor.spelling", code)) {
+        notify(code == "off" ? std::string(tr("Corrector desactivado"))
+                             : tr("Corrector: ") + dictionary_name(code));
     }
 }
 
@@ -294,10 +294,10 @@ void Application::spell_action(int which) {
     needs_redraw_ = true;
 }
 
-// Interface language: the chosen one or, with "sistema", that of the session.
+// Interface language: the chosen one or, with "system", that of the session.
 void Application::apply_language() {
     bool english = config_.language == "en";
-    if (config_.language == "sistema") {
+    if (config_.language == "system") {
         int count = 0;
         const platform::SdlPtr<SDL_Locale*> locales(SDL_GetPreferredLocales(&count));
         english =
@@ -314,7 +314,7 @@ void Application::apply_language() {
 }
 
 void Application::set_interface_language(const std::string& language) {
-    (void)save_setting("idioma", language);
+    (void)save_setting("general.language", language);
 }
 
 }  // namespace vellum::app
