@@ -129,6 +129,13 @@ jobs:
         with:
           path: .vcpkg-cache
           key: vcpkg-${{ hashFiles('vcpkg.json') }}
+      # The runner's vcpkg is older than the baseline in vcpkg.json: move it there.
+      - name: Check out the vcpkg baseline
+        shell: bash
+        run: |
+          baseline=$(jq -r '."builtin-baseline"' vcpkg.json)
+          git -C "$VCPKG_INSTALLATION_ROOT" fetch --quiet origin "$baseline"
+          git -C "$VCPKG_INSTALLATION_ROOT" checkout --quiet "$baseline"
       - name: Configure
         shell: cmd
         run: |
