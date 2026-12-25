@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+# Appended to args.gn.in when building on Windows.
+target_cpu = "x64"
+clang_win = "C:/Program Files/LLVM"
+# The same C library as vellum and the vcpkg dependencies.
+extra_cflags = [ "/MD" ]
+# There is no system libjpeg or libwebp: those of Skia.
+skia_use_system_libjpeg_turbo = false
+skia_use_system_libwebp = false
