@@ -136,7 +136,7 @@ void Application::setup_menu_callbacks() {
     cb.on_command = [this](int id) { menu_command(id); };
     cb.on_clear_recent = [this]() {
         recent_files_.clear();
-        (void)recent_files_.save(config_dir_);
+        (void)recent_files_.save(storage_.recent_file());
         custom_menu_.update_recent_menu(recent_files_.paths());
     };
     cb.on_reading_mode = [this]() { set_reading_mode(!reading_mode_); };
