@@ -69,7 +69,7 @@ def main() -> int:
     run([sys.executable, "tools/git-sync-deps"], cwd=SKIA_DIR)
 
     print("[fetch_skia] Obteniendo binario de gn vendorizado (bin/fetch-gn)...")
-    run(["python3", "bin/fetch-gn"], cwd=SKIA_DIR)
+    run([sys.executable, "bin/fetch-gn"], cwd=SKIA_DIR)
 
     print("[fetch_skia] Listo.")
     return 0
