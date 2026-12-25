@@ -5,20 +5,21 @@
  *  @brief Recently opened files. */
 
 #include <cstddef>
+#include <filesystem>
 #include <string>
 #include <vector>
 
 namespace vellum::app {
 
 /// @brief Persistent list of recently opened files (at most 10, no duplicates,
-/// newest first), stored in ~/.config/vellum/recent_files.txt, one path per line.
+/// newest first), stored as TOML.
 class RecentFiles {
    public:
     /// @brief Loads the list from disk; it stays empty if there is no file.
-    void load(const std::string& config_dir);
+    void load(const std::filesystem::path& file);
 
     /// @brief Saves the list, creating the directory if needed.
-    [[nodiscard]] bool save(const std::string& config_dir) const;
+    [[nodiscard]] bool save(const std::filesystem::path& file) const;
 
     /// @brief Registers a path as recent, moving it to the front if present and
     /// dropping the oldest one over the limit.
@@ -37,9 +38,6 @@ class RecentFiles {
 
     /// @brief Number of paths.
     [[nodiscard]] size_t size() const noexcept { return paths_.size(); }
-
-    /// @brief Path of the recent files list inside `config_dir`.
-    [[nodiscard]] static std::string config_path(const std::string& config_dir);
 
    private:
     std::vector<std::string> paths_;
