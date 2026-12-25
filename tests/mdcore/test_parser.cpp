@@ -240,3 +240,26 @@ TEST_CASE("vellum::mdcore::Document::parse CommonMark spec cases", "[mdcore]") {
         CHECK(flatten_text(link) == "texto");
     }
 }
+
+TEST_CASE("vellum::mdcore::Document::parse table right after a paragraph", "[mdcore]") {
+    SECTION("the table interrupts the paragraph, as on GitHub") {
+        auto doc = Document::parse("First line.\nSecond line.\n| a | b |\n|---|---|\n| 1 | 2 |\n");
+        REQUIRE(doc.has_value());
+
+        const std::vector<NodeView> blocks = doc->root().children();
+        REQUIRE(blocks.size() == 2);
+        CHECK(blocks[0].type() == VMD_NODE_PARAGRAPH);
+        CHECK(flatten_text(blocks[0]).find('|') == std::string::npos);
+        CHECK(blocks[1].type() == VMD_NODE_TABLE);
+        CHECK(flatten_text(blocks[1]) == "ab12");
+    }
+
+    SECTION("a header without pipes stays in the paragraph") {
+        auto doc = Document::parse("First line.\nSecond line.\n:--\n");
+        REQUIRE(doc.has_value());
+
+        const std::vector<NodeView> blocks = doc->root().children();
+        REQUIRE(blocks.size() == 1);
+        CHECK(blocks[0].type() == VMD_NODE_PARAGRAPH);
+    }
+}

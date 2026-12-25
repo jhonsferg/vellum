@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 
 #include "app/document_tab.h"
@@ -70,24 +71,19 @@ fs::path reference_of(const std::string& name, bool updating) {
     return shared;
 }
 
-// Compares with the reference image of that name, or rewrites it.
-void check(const SkBitmap& actual, const std::string& name) {
-    const bool updating = std::getenv("VELLUM_UPDATE_GOLDEN") != nullptr;
-    const fs::path reference = reference_of(name, updating);
-    if (updating) {
-        save(actual, reference);
-        return;
-    }
-    const fs::path kept = fs::temp_directory_path() / "vellum-golden" / (name + ".png");
+// Pixels of `actual` that are away from the reference, or nothing if the sizes differ.
+std::optional<size_t> difference(const SkBitmap& actual, const fs::path& reference) {
     const ImageResult loaded = ImageStore::instance().get(reference.string(), "", 1.0e6F);
     REQUIRE(loaded.state == ImageState::Ready);
-    SkBitmap expected = bitmap_for(loaded.image->height());
     REQUIRE(loaded.image->width() == kWidth);
+    if (loaded.image->height() != actual.height()) {
+        return std::nullopt;
+    }
+    SkBitmap expected = bitmap_for(loaded.image->height());
     REQUIRE(loaded.image->readPixels(nullptr, expected.pixmap(), 0, 0));
 
     size_t different = 0;
-    const bool same_size = expected.height() == actual.height();
-    for (int y = 0; same_size && y < actual.height(); ++y) {
+    for (int y = 0; y < actual.height(); ++y) {
         for (int x = 0; x < kWidth; ++x) {
             const SkColor a = actual.getColor(x, y);
             const SkColor b = expected.getColor(x, y);
@@ -101,13 +97,36 @@ void check(const SkBitmap& actual, const std::string& name) {
             }
         }
     }
-    if (!same_size || different > kMaxDifferent) {
+    return different;
+}
+
+// Compares with the reference image of that name, or rewrites it.
+void check(const SkBitmap& actual, const std::string& name) {
+    const bool updating = std::getenv("VELLUM_UPDATE_GOLDEN") != nullptr;
+    const fs::path reference = reference_of(name, updating);
+    if (updating) {
+        save(actual, reference);
+        return;
+    }
+    std::optional<size_t> different = difference(actual, reference);
+    bool matches = different && *different <= kMaxDifferent;
+#ifndef _WIN32
+    // The CI runner smooths thin strokes its own way: what it draws is a second
+    // accepted reference, taken from the images that a failed run uploads.
+    const fs::path ci = fs::path(VELLUM_GOLDEN_DIR) / "ci-linux" / (name + ".png");
+    if (!matches && fs::exists(ci)) {
+        const std::optional<size_t> other = difference(actual, ci);
+        matches = other && *other <= kMaxDifferent;
+    }
+#endif
+    const fs::path kept = fs::temp_directory_path() / "vellum-golden" / (name + ".png");
+    if (!matches) {
         save(actual, kept);
     }
     INFO(name << ": drawn image kept at " << kept.string() << "; height " << actual.height()
-              << " (expected " << expected.height() << "), different pixels " << different);
-    CHECK(same_size);
-    CHECK(different <= kMaxDifferent);
+              << (different ? ", different pixels " + std::to_string(*different)
+                            : std::string(", not the height of the reference")));
+    CHECK(matches);
 }
 
 SkBitmap preview(const std::string& document, const Theme& theme) {

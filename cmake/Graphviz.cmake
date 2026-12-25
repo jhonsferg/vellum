@@ -103,6 +103,9 @@ ExternalProject_Add(vellum_graphviz_build
         -Dwith_sfdp=OFF
         -Dwith_digcola=OFF
         -Dwith_ipsepcola=OFF
+        # Language bindings are not used; Graphviz turns them on when it finds SWIG.
+        -DENABLE_SWIG=OFF
+        -DENABLE_TCL=OFF
         -DCMAKE_DISABLE_FIND_PACKAGE_ZLIB=ON
         -DCMAKE_DISABLE_FIND_PACKAGE_GTS=ON
         -DCMAKE_DISABLE_FIND_PACKAGE_LTDL=ON
