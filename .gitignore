@@ -1,0 +1,102 @@
+# Build and distribution
+build/
+build-*/
+cmake-build-*/
+out/
+dist/
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.exp
+*.ilk
+*.pdb
+
+# CMake, CPack, CTest
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+CPackConfig.cmake
+CPackSourceConfig.cmake
+CTestTestfile.cmake
+Testing/
+_CPack_Packages/
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+
+# Vendored / downloaded dependencies
+third_party/skia/
+vcpkg_installed/
+node_modules/
+vendor/
+.venv/
+venv/
+.cache/
+
+# Python
+__pycache__/
+*.pyc
+
+# Packages
+packaging/arch/pkg/
+packaging/arch/src/
+*.pkg.tar.*
+*.tar.gz
+*.zip
+
+# Secrets and credentials
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Logs, temporary files and memory dumps
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+*~
+core.[0-9]*
+*.dmp
+vgcore.*
+
+# Local support files
+docker-compose*.yml
+docker-compose*.yaml
+compose.yml
+compose.yaml
+*.sql
+
+# AI assistants and coding tools
+.claude/
+CLAUDE.md
+.codebase-memory/
+.cursor/
+.cursorrules
+.aider*
+.codex/
+.gemini/
+.windsurf/
+.github/copilot-instructions.md
+
+# Editors/IDEs
+.vscode/
+.idea/
+.vs/
+.zed/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
