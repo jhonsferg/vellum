@@ -346,7 +346,9 @@ void Application::handle_mouse_move(float x, float y) {
     } else {
         toolbar_.leave();
     }
-    update_tab_hover(x, y);
+    // What lies under an open menu does not react to the pointer.
+    const bool covered = custom_menu_.is_open();
+    update_tab_hover(covered ? -1.0F : x, covered ? -1.0F : y);
     const render::ContentViewport vp = compute_viewport();
     if (dragging_thumb_) {
         scroll_to(render::offset_for_thumb(vp.height, content_height(), y - vp.y - thumb_grab_));
@@ -382,7 +384,8 @@ void Application::update_hover(float x, float y) {
                         !(split_visible() && x >= vp.x + vp.width);
     hover_scrollbar_ = inside && x >= vp.x + vp.width - kScrollbarHit;
     if (outline_visible()) {
-        needs_redraw_ = outline_.hover(x, y) || needs_redraw_;
+        const bool covered = custom_menu_.is_open();
+        needs_redraw_ = outline_.hover(covered ? -1.0F : x, covered ? -1.0F : y) || needs_redraw_;
         if (inside && x < vp.x) {
             hover_url_.clear();
             set_cursor_shape(outline_.hit(x, y) >= 0 || outline_.section_at(x, y)
