@@ -3,55 +3,50 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <sstream>
+#include <system_error>
+#include <toml++/toml.hpp>
+
+#include "app/file_io.h"
 
 namespace vellum::app {
 
-std::string RecentFiles::config_path(const std::string& config_dir) {
-    return config_dir + "/recent_files.txt";
-}
-
-void RecentFiles::load(const std::string& config_dir) {
+void RecentFiles::load(const std::filesystem::path& file) {
     paths_.clear();
-
-    std::ifstream file(config_path(config_dir));
-    if (!file.is_open()) {
+    std::string error;
+    const auto text = read_text(file.string(), error);
+    if (!text) {
         return;
     }
-
-    std::string line;
-    while (std::getline(file, line)) {
-        // Skip empty lines.
-        if (line.empty()) {
-            continue;
+    try {
+        const toml::table root = toml::parse(*text);
+        if (const toml::array* list = root["files"].as_array()) {
+            for (const toml::node& node : *list) {
+                const std::string path = node.value_or(std::string());
+                if (!path.empty() && paths_.size() < kMaxRecentFiles &&
+                    std::ranges::find(paths_, path) == paths_.end()) {
+                    paths_.push_back(path);
+                }
+            }
         }
-        // Avoid duplicates on load.
-        if (std::find(paths_.begin(), paths_.end(), line) == paths_.end()) {
-            paths_.push_back(std::move(line));
-        }
-        if (paths_.size() >= kMaxRecentFiles) {
-            break;
-        }
+    } catch (const toml::parse_error&) {
+        // A damaged list starts over.
     }
 }
 
-bool RecentFiles::save(const std::string& config_dir) const {
-    std::error_code ec;
-    std::filesystem::create_directories(config_dir, ec);
-    if (ec) {
+bool RecentFiles::save(const std::filesystem::path& file) const {
+    std::error_code error;
+    std::filesystem::create_directories(file.parent_path(), error);
+    if (error) {
         return false;
     }
-
-    std::ofstream file(config_path(config_dir));
-    if (!file.is_open()) {
-        return false;
+    toml::array list;
+    for (const std::string& path : paths_) {
+        list.push_back(path);
     }
-
-    for (const auto& path : paths_) {
-        file << path << '\n';
-    }
-    return file.good();
+    std::ostringstream out;
+    out << toml::table{{"files", std::move(list)}} << '\n';
+    return write_atomic(file.string(), out.str(), false).empty();
 }
 
 void RecentFiles::add(const std::string& path) {

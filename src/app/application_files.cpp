@@ -280,7 +280,7 @@ bool Application::write_active() {
         load_config();
     }
     recent_files_.add(tab.file_path);
-    (void)recent_files_.save(config_dir_);
+    (void)recent_files_.save(storage_.recent_file());
     custom_menu_.update_recent_menu(recent_files_.paths());
     needs_redraw_ = true;
     return true;

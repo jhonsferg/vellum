@@ -51,7 +51,9 @@ def take(exe: Path, name: str, folder: Path, work: Path) -> bool:
     home = work / name
     config = home / "vellum" if os.name == "nt" else home / ".config" / "vellum"
     config.mkdir(parents=True)
-    (config / "config").write_text(f"idioma = en\ntema = {theme}\n", encoding="utf-8")
+    (config / "config.toml").write_text(
+        f'[appearance]\ntheme = "{ {"claro": "light", "oscuro": "dark"}.get(theme, theme)}"\n'
+        '[general]\nlanguage = "en"\n', encoding="utf-8")
 
     shot = work / f"{name}.png"
     script = work / f"{name}.txt"
@@ -61,7 +63,8 @@ def take(exe: Path, name: str, folder: Path, work: Path) -> bool:
 
     env = dict(os.environ, VELLUM_SCRIPT=str(script), HOME=str(home), USERPROFILE=str(home),
                APPDATA=str(home), LOCALAPPDATA=str(home))
-    env.pop("XDG_CONFIG_HOME", None)
+    for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
+        env.pop(name, None)
     code = subprocess.run([str(exe), str(folder / document)], env=env, timeout=120).returncode
     ok = code == 0 and shot.exists()
     if ok:

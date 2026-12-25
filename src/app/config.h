@@ -2,10 +2,12 @@
 #pragma once
 
 /** @file
- *  @brief User preferences file. */
+ *  @brief User preferences and their TOML form. */
 
+#include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace vellum::app {
@@ -13,7 +15,10 @@ namespace vellum::app {
 /// @brief Colour scheme preference.
 enum class ThemeMode { System, Dark, Light };  ///< Colour scheme preference.
 
-/// @brief User preferences (~/.config/vellum/config).
+/// @brief A value to write in the settings file.
+using ConfigValue = std::variant<bool, double, std::string>;
+
+/// @brief User preferences. ConfigManager is what reads and writes the file.
 struct Config {
     ThemeMode theme = ThemeMode::System;  ///< Light, dark or following the system.
     std::string font = "sans-serif";      ///< Document font family.
@@ -24,17 +29,19 @@ struct Config {
     float reading_width = 860.0F;         ///< 0: the whole window
     bool remote_images = true;            ///< Whether remote images are downloaded.
     bool autosave = false;                ///< Whether to save automatically.
-    std::string language = "es";          ///< es, en or sistema
-    std::string spelling = "no";          ///< spell checker: no, es or en
+    std::string language = "es";          ///< es, en or system
+    std::string spelling = "off";         ///< spell checker: off or a dictionary code
 
-    /// @brief Parses "key = value" lines; "#" at the start is a comment. What is not
-    /// understood is ignored and explained in `warnings`.
-    static Config parse(std::string_view text, std::vector<std::string>& warnings);
+    /// @brief Reads TOML text. A setting that is not understood keeps its default and
+    /// is explained in `warnings`; nothing is returned if the text is not TOML.
+    static std::optional<Config> parse(std::string_view text, std::vector<std::string>& warnings);
     /// @brief Content of the file created the first time.
     [[nodiscard]] static std::string template_text();
-    /// @brief Changes (or adds) a key without touching the rest of the file.
-    [[nodiscard]] static std::string with_value(std::string_view text, std::string_view key,
-                                                std::string_view value);
+    /// @brief Changes (or adds) "table.key" without touching the rest of the text,
+    /// comments included; nothing if it cannot be done safely.
+    [[nodiscard]] static std::optional<std::string> with_value(std::string_view text,
+                                                               std::string_view key,
+                                                               const ConfigValue& value);
 };
 
 }  // namespace vellum::app

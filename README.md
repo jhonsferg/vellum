@@ -84,7 +84,7 @@ vellum --export notes.pdf notes.md       # convert without opening a window (.pd
 The [user guide](docs/user-guide.md) covers every feature, shortcut and setting.
 
 The interface starts in Spanish. Switch it with **Ver → Idioma → English**, or set
-`idioma = en` in the settings.
+`language = "en"` in the settings.
 
 ## Documentation
 

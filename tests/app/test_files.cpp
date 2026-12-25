@@ -17,7 +17,6 @@
 #include <unistd.h>
 #endif
 
-#include "app/config.h"
 #include "app/document_tab.h"
 #include "app/file_io.h"
 #include "app/history.h"
@@ -266,16 +265,19 @@ TEST_CASE("La sesión se guarda y se lee, ignorando lo corrupto", "[session]") {
     CHECK(read.active == 1);
     CHECK(read.tabs == session.tabs);
 
-    const Session bad =
-        Session::parse("window -5 99999999\nzoom nan\nactive x\ntab\ntab 1 2\ntab a b c\nbasura\n");
+    const Session bad = Session::parse(
+        "active_tab = -3\n[window]\nwidth = -5\nheight = 99999999\n[view]\nzoom = nan\n"
+        "[[tabs]]\nblock = 1\n[[tabs]]\npath = 7\n");
     CHECK(bad.width == 0);
     CHECK(bad.zoom == 1.0F);
+    CHECK(bad.active == 0);
     CHECK(bad.tabs.empty());
+    CHECK(Session::parse("esto no es TOML [").tabs.empty());
 }
 
 TEST_CASE("La sesión recuerda si la ventana estaba maximizada", "[session]") {
     CHECK(Session::parse("").maximized);  // la primera vez, a pantalla completa
-    CHECK(Session::parse("window 900 700\n").maximized);
+    CHECK(Session::parse("[window]\nwidth = 900\nheight = 700\n").maximized);
     Session session;
     session.maximized = false;
     CHECK_FALSE(Session::parse(session.serialize()).maximized);
@@ -315,36 +317,7 @@ TEST_CASE("Volver y avanzar", "[history]") {
     CHECK_FALSE(history.forward(place(9)));
 }
 
-TEST_CASE("Configuración: lectura, avisos y cambio de una clave", "[config]") {
-    using vellum::app::Config;
-    using vellum::app::ThemeMode;
-    std::vector<std::string> warnings;
-    const Config defaults = Config::parse(Config::template_text(), warnings);
-    CHECK(warnings.empty());
-    CHECK(defaults.theme == ThemeMode::System);
-    CHECK(defaults.font_size == 16.0F);
-
-    const Config config = Config::parse(
-        "tema=claro\r\n fuente = Noto Serif \ntamano = 20\nancho_lectura = 800\n"
-        "imagenes_remotas = no\ntamano = 500\nmargen = nan\nrara = 1\nsin igual\n",
-        warnings);
-    CHECK(config.theme == ThemeMode::Light);
-    CHECK(config.font == "Noto Serif");
-    CHECK(config.font_size == 20.0F);  // the out-of-range value is ignored
-    CHECK(config.margin == 24.0F);
-    CHECK(config.reading_width == 800.0F);
-    CHECK_FALSE(config.remote_images);
-    CHECK(warnings.size() == 4);
-
-    CHECK(Config::with_value("# tema = x\ntema = claro\nmargen = 9\n", "tema", "oscuro") ==
-          "# tema = x\ntema = oscuro\nmargen = 9\n");
-    CHECK(Config::with_value("margen = 9", "tema", "claro") == "margen = 9\ntema = claro\n");
-}
-
-TEST_CASE("El autoguardado y la vista dividida se recuerdan", "[files]") {
-    std::vector<std::string> warnings;
-    CHECK(vellum::app::Config::parse("autoguardado = si", warnings).autosave);
-    CHECK_FALSE(vellum::app::Config::parse("", warnings).autosave);
+TEST_CASE("La vista dividida se recuerda", "[files]") {
     vellum::app::Session session;
     session.split = true;
     CHECK(vellum::app::Session::parse(session.serialize()).split);

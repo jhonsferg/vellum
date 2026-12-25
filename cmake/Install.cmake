@@ -58,6 +58,8 @@ endforeach()
 vellum_license(${CMAKE_SOURCE_DIR}/third_party/skia/LICENSE LICENSE.skia)
 vellum_license(${hunspell_source_SOURCE_DIR}/COPYING.MPL LICENSE.hunspell)
 vellum_license(${CMAKE_SOURCE_DIR}/third_party/md4c/LICENSE.md LICENSE.md4c)
+FetchContent_GetProperties(tomlplusplus)
+vellum_license(${tomlplusplus_SOURCE_DIR}/LICENSE LICENSE.tomlplusplus)
 if(VELLUM_GRAPHVIZ STREQUAL "bundled")
   vellum_license(${graphviz_source_SOURCE_DIR}/LICENSE LICENSE.graphviz)
   # The EPL asks for the changes to be provided.

@@ -52,8 +52,9 @@ The same code runs on Linux and Windows; these are the places where it differs.
 
 | What | Linux | Windows |
 |---|---|---|
-| Settings | `~/.config/vellum` | `%APPDATA%\vellum` |
-| Cache | `$XDG_CACHE_HOME` or `~/.cache`, in `vellum/` | `%LOCALAPPDATA%\vellum` |
+| Settings | `$XDG_CONFIG_HOME` or `~/.config`, in `vellum/` | `%APPDATA%\vellum` |
+| Session, recent files, unsaved work | `$XDG_STATE_HOME` or `~/.local/state`, in `vellum/` | `%LOCALAPPDATA%\vellum\state` |
+| Cache | `$XDG_CACHE_HOME` or `~/.cache`, in `vellum/` | `%LOCALAPPDATA%\vellum\cache` |
 | Fonts | bundled, then the system's through Fontconfig | bundled only |
 | Skia libraries | static, linked as a rescanned group | `*.lib`, built before configuring, `/MD` runtime |
 | Desktop integration | `packaging/linux/` | `packaging/windows/` |

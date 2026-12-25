@@ -7,6 +7,7 @@ full texts are installed in `share/licenses/vellum/`.
 |---|---|---|
 | Skia | linked | BSD 3-Clause |
 | md4c | linked | MIT |
+| toml++ 3.4.0 | compiled in | MIT |
 | Hunspell 1.7.6 | linked | MPL 1.1 (also offered under GPL and LGPL) |
 | es_ES and ar dictionaries | data files | MPL 1.1 (also offered under GPL and LGPL) |
 | en_US dictionary (SCOWL) | data files | permissive, see its `license.txt` |

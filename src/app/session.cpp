@@ -3,76 +3,77 @@
 
 #include <cmath>
 #include <sstream>
+#include <toml++/toml.hpp>
 
 namespace vellum::app {
 
 std::string Session::serialize() const {
-    std::ostringstream out;
-    out << "window " << width << ' ' << height << '\n';
-    out << "maximized " << (maximized ? 1 : 0) << '\n';
-    out << "zoom " << zoom << '\n';
-    out << "active " << active << '\n';
-    out << "outline " << (outline ? 1 : 0) << '\n';
-    out << "files " << (files_panel ? 1 : 0) << '\n';
-    out << "split " << (split ? 1 : 0) << '\n';
-    out << "focus " << (focus ? 1 : 0) << '\n';
-    out << "typewriter " << (typewriter ? 1 : 0) << '\n';
-    out << "live " << (live_editing ? 1 : 0) << '\n';
+    toml::array list;
     for (const Tab& tab : tabs) {
-        if (!tab.path.empty() && tab.path.find('\n') == std::string::npos) {
-            out << "tab " << tab.block << ' ' << tab.fraction << ' ' << tab.path << '\n';
+        if (!tab.path.empty()) {
+            list.push_back(toml::table{{"path", tab.path},
+                                       {"block", static_cast<int64_t>(tab.block)},
+                                       {"fraction", static_cast<double>(tab.fraction)}});
         }
     }
+    const toml::table root{
+        {"active_tab", static_cast<int64_t>(active)},
+        {"window", toml::table{{"width", width}, {"height", height}, {"maximized", maximized}}},
+        {"view", toml::table{{"zoom", static_cast<double>(zoom)},
+                             {"outline", outline},
+                             {"files_panel", files_panel},
+                             {"split", split},
+                             {"focus", focus},
+                             {"typewriter", typewriter},
+                             {"live_editing", live_editing}}},
+        {"tabs", std::move(list)}};
+    std::ostringstream out;
+    out << root << '\n';
     return out.str();
 }
 
 Session Session::parse(std::string_view text) {
     Session session;
-    std::istringstream lines{std::string(text)};
-    for (std::string line; std::getline(lines, line);) {
-        std::istringstream words(line);
-        std::string key;
-        words >> key;
-        if (key == "window") {
-            int w = 0;
-            int h = 0;
-            if (words >> w >> h && w >= 200 && h >= 150 && w <= 16384 && h <= 16384) {
-                session.width = w;
-                session.height = h;
+    toml::table root;
+    try {
+        root = toml::parse(text);
+    } catch (const toml::parse_error&) {
+        return session;
+    }
+    const auto window = root["window"];
+    const int64_t w = window["width"].value_or<int64_t>(0);
+    const int64_t h = window["height"].value_or<int64_t>(0);
+    if (w >= 200 && h >= 150 && w <= 16384 && h <= 16384) {
+        session.width = static_cast<int>(w);
+        session.height = static_cast<int>(h);
+    }
+    session.maximized = window["maximized"].value_or(true);
+    const auto view = root["view"];
+    const double zoom = view["zoom"].value_or(1.0);
+    if (zoom >= 0.5 && zoom <= 3.0) {
+        session.zoom = static_cast<float>(zoom);
+    }
+    session.outline = view["outline"].value_or(false);
+    session.files_panel = view["files_panel"].value_or(false);
+    session.split = view["split"].value_or(false);
+    session.focus = view["focus"].value_or(false);
+    session.typewriter = view["typewriter"].value_or(false);
+    session.live_editing = view["live_editing"].value_or(false);
+    const int64_t active = root["active_tab"].value_or<int64_t>(0);
+    session.active = active > 0 ? static_cast<size_t>(active) : 0;
+    if (const toml::array* list = root["tabs"].as_array()) {
+        for (const toml::node& node : *list) {
+            const toml::table* entry = node.as_table();
+            if (entry == nullptr || session.tabs.size() >= 100) {
+                continue;
             }
-        } else if (key == "maximized") {
-            int on = 1;
-            session.maximized = !(words >> on && on == 0);
-        } else if (key == "zoom") {
-            float zoom = 0.0F;
-            if (words >> zoom && zoom >= 0.5F && zoom <= 3.0F) {
-                session.zoom = zoom;
-            }
-        } else if (key == "outline") {
-            int shown = 0;
-            session.outline = words >> shown && shown == 1;
-        } else if (key == "split") {
-            int shown = 0;
-            session.split = words >> shown && shown == 1;
-        } else if (key == "focus") {
-            int on = 0;
-            session.focus = words >> on && on == 1;
-        } else if (key == "live") {
-            int on = 0;
-            session.live_editing = words >> on && on == 1;
-        } else if (key == "typewriter") {
-            int on = 0;
-            session.typewriter = words >> on && on == 1;
-        } else if (key == "files") {
-            int shown = 0;
-            session.files_panel = words >> shown && shown == 1;
-        } else if (key == "active") {
-            words >> session.active;
-        } else if (key == "tab" && session.tabs.size() < 100) {
             Tab tab;
-            words >> tab.block >> tab.fraction;
-            if (words && words.get() == ' ' && std::getline(words, tab.path) && !tab.path.empty() &&
-                std::isfinite(tab.fraction)) {
+            tab.path = (*entry)["path"].value_or(std::string());
+            const int64_t block = (*entry)["block"].value_or<int64_t>(0);
+            const double fraction = (*entry)["fraction"].value_or(0.0);
+            if (!tab.path.empty() && block >= 0 && std::isfinite(fraction)) {
+                tab.block = static_cast<size_t>(block);
+                tab.fraction = static_cast<float>(fraction);
                 session.tabs.push_back(std::move(tab));
             }
         }

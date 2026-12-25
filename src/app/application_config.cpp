@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <filesystem>
 
 #include "app/application.h"
 #include "i18n/i18n.h"
@@ -13,18 +12,12 @@
 
 namespace vellum::app {
 
-std::string Application::config_path() const { return config_dir_ + "/config"; }
-
-// Reads the file again if it changed.
+// Reads the settings again if the file changed.
 void Application::load_config() {
-    std::string error;
-    const std::string text = read_text(config_path(), error).value_or(std::string());
-    if (text == config_text_) {
+    std::vector<std::string> warnings;
+    if (!settings_.reload(warnings)) {
         return;
     }
-    config_text_ = text;
-    std::vector<std::string> warnings;
-    config_ = Config::parse(text, warnings);
     for (const std::string& warning : warnings) {
         std::fprintf(stderr, "vellum: %s\n", warning.c_str());
     }
@@ -80,12 +73,10 @@ void Application::update_margin() {
 
 void Application::open_config() {
     const std::string path = config_path();
-    if (!std::filesystem::exists(path)) {
-        const std::string error = write_atomic(path, Config::template_text(), false);
-        if (!error.empty()) {
-            notify(tr("No se pudo crear la configuración: ") + tr(error));
-            return;
-        }
+    const std::string error = settings_.ensure_file();
+    if (!error.empty()) {
+        notify(tr("No se pudo crear la configuración: ") + tr(error));
+        return;
     }
     open_file_as_tab(path);
     if (chrome_.view_mode() == ui::ViewMode::Preview && active_tab().file_path == path) {
@@ -93,32 +84,31 @@ void Application::open_config() {
     }
 }
 
-// Changes one configuration key without touching the rest of the file.
-bool Application::save_setting(const char* key, const std::string& value) {
-    const std::string text = Config::with_value(
-        config_text_.empty() ? Config::template_text() : config_text_, key, value);
+// Changes one setting without touching the rest of the file.
+bool Application::save_setting(const char* key, const ConfigValue& value) {
     // If it is open with unsaved changes, do not write underneath it.
     const auto open = std::ranges::find(tabs_, config_path(), &DocumentTab::file_path);
     if (open != tabs_.end() && open->dirty) {
         notify(tr("Guarda la configuración antes de cambiarla desde el menú"));
         return false;
     }
-    const std::string error = write_atomic(config_path(), text, false);
+    const std::string error = settings_.set(key, value);
     if (!error.empty()) {
         notify(tr("No se pudo guardar la configuración: ") + tr(error));
         return false;
     }
-    load_config();
+    apply_config();
     check_external_changes();
     return true;
 }
 
 void Application::cycle_theme() {
-    const char* next = config_.theme == ThemeMode::System  ? "claro"
-                       : config_.theme == ThemeMode::Light ? "oscuro"
-                                                           : "sistema";
-    if (save_setting("tema", next)) {
-        notify(std::string(tr("Tema: ")) + next);
+    const bool system = config_.theme == ThemeMode::System;
+    const bool light = config_.theme == ThemeMode::Light;
+    const char* next = system ? "light" : light ? "dark" : "system";
+    const char* shown = system ? "claro" : light ? "oscuro" : "sistema";
+    if (save_setting("appearance.theme", next)) {
+        notify(std::string(tr("Tema: ")) + tr(shown));
     }
 }
 

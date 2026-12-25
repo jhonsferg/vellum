@@ -4,6 +4,15 @@
 # depend on GPU/SDL — testable without a display server.
 find_package(Threads REQUIRED)
 
+include(FetchContent)
+# TOML, the format of the settings, the session and the recent files. Header only.
+FetchContent_Declare(
+  tomlplusplus
+  GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
+  GIT_TAG 30172438cee64926dc41fdd9c11fb3ba5b2ba9de # v3.4.0
+  SYSTEM)
+FetchContent_MakeAvailable(tomlplusplus)
+
 add_library(vellum_app_utils STATIC
   document_tab.cpp
   recent_files.cpp
@@ -12,6 +21,8 @@ add_library(vellum_app_utils STATIC
   recovery.cpp
   session.cpp
   config.cpp
+  config_manager.cpp
+  legacy.cpp
   export.cpp
   file_tree.cpp
   worker.cpp
@@ -29,6 +40,7 @@ target_link_libraries(vellum_app_utils
     vellum_i18n
     Threads::Threads
   PRIVATE
+    tomlplusplus::tomlplusplus
     vellum_compiler_warnings
     vellum_sanitizers
 )

@@ -82,7 +82,7 @@ catch_discover_tests(vellum_test_editor)
 
 # vellum_test_app -- tests of the application utilities (recent files,
 # document_tab, etc.) that need no GPU or window.
-add_executable(vellum_test_app app/test_recent_files.cpp app/test_tab_layout.cpp app/test_files.cpp app/test_export.cpp app/test_ui.cpp app/test_file_tree.cpp)
+add_executable(vellum_test_app app/test_recent_files.cpp app/test_tab_layout.cpp app/test_files.cpp app/test_export.cpp app/test_ui.cpp app/test_file_tree.cpp app/test_config.cpp)
 target_include_directories(vellum_test_app PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(vellum_test_app PRIVATE
   PRIVATE vellum_ui

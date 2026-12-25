@@ -82,7 +82,7 @@ void Application::export_active(const std::string& path, bool open_after) {
     }
     // A copy of the text as it is, under the name that will be the title.
     std::error_code error;
-    const fs::path folder = fs::path(config_dir_) / "export" / std::to_string(++export_count_);
+    const fs::path folder = storage_.export_folder() / std::to_string(++export_count_);
     fs::create_directories(folder, error);
     fs::permissions(folder, fs::perms::owner_all, error);
     const fs::path source = folder / (document_name(tab) + ".md");

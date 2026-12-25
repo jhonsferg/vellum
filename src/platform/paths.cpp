@@ -26,6 +26,18 @@ fs::path from_env(const char* name) {
     return value != nullptr && *value != '\0' ? fs::path(value) : fs::path();
 }
 
+#ifndef _WIN32
+// An XDG folder: the variable if it holds an absolute path, else under the home.
+fs::path xdg_folder(const char* variable, const char* fallback) {
+    fs::path base = from_env(variable);
+    if (!base.is_absolute()) {
+        const fs::path home = from_env("HOME");
+        base = home.empty() ? fs::path(fallback) : home / fallback;
+    }
+    return base / "vellum";
+}
+#endif
+
 }  // namespace
 
 fs::path home_folder() {
@@ -41,22 +53,27 @@ fs::path config_folder() {
     const fs::path base = from_env("APPDATA");
     return base.empty() ? fs::path("vellum") : base / "vellum";
 #else
-    const fs::path home = home_folder();
-    return home.empty() ? fs::path(".config/vellum") : home / ".config" / "vellum";
+    return xdg_folder("XDG_CONFIG_HOME", ".config");
+#endif
+}
+
+fs::path state_folder() {
+#ifdef _WIN32
+    const fs::path base = from_env("LOCALAPPDATA");
+    return base.empty() ? config_folder() / "state" : base / "vellum" / "state";
+#else
+    return xdg_folder("XDG_STATE_HOME", ".local/state");
 #endif
 }
 
 fs::path cache_folder() {
-    std::error_code error;
 #ifdef _WIN32
     const fs::path base = from_env("LOCALAPPDATA");
+    std::error_code error;
+    return (base.empty() ? fs::temp_directory_path(error) : base) / "vellum" / "cache";
 #else
-    fs::path base = from_env("XDG_CACHE_HOME");
-    if (base.empty() && !home_folder().empty()) {
-        base = home_folder() / ".cache";
-    }
+    return xdg_folder("XDG_CACHE_HOME", ".cache");
 #endif
-    return (base.empty() ? fs::temp_directory_path(error) : base) / "vellum";
 }
 
 fs::path executable_folder() {
