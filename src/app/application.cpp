@@ -14,6 +14,7 @@
 #include <fstream>
 #include <stdexcept>
 
+#include "app/legacy.h"
 #include "app/links.h"
 #include "editor/utf8.h"
 #include "i18n/i18n.h"
@@ -139,7 +140,7 @@ Application::Application(const std::vector<std::string>& paths, bool remote_imag
         SDL_PushEvent(&wake);
     });
     allow_remote_ = remote_images;
-    config_dir_ = platform::config_folder().string();
+    migrate_legacy(storage_.config, storage_);
     const auto wake = [this] {
         SDL_Event event{};
         event.type = images_event_;
@@ -150,8 +151,8 @@ Application::Application(const std::vector<std::string>& paths, bool remote_imag
     find_spelling_dictionaries();
     apply_config();  // defaults, in case there is no file
     load_config();
-    recovery_ = std::make_unique<Recovery>(config_dir_ + "/recovery");
-    recent_files_.load(config_dir_);
+    recovery_ = std::make_unique<Recovery>(storage_.recovery_folder().string());
+    recent_files_.load(storage_.recent_file());
     setup_menu_callbacks();
 
     load_session();
@@ -203,7 +204,7 @@ void Application::add_tab(std::string source, const std::string& path,
     active_tab_index_ = tabs_.size() - 1;
     if (!path.empty() && recent) {
         recent_files_.add(path);
-        (void)recent_files_.save(config_dir_);
+        (void)recent_files_.save(storage_.recent_file());
         custom_menu_.update_recent_menu(recent_files_.paths());
     }
     selection_ = {};
