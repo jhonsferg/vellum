@@ -1,0 +1,4 @@
+# Commit fijo de Skia (chrome/milestone estable) — actualizar deliberadamente, nunca "latest".
+# HEAD de refs/heads/chrome/m145 en skia.googlesource.com/skia, verificado
+# con `git ls-remote --heads` el 2026-09-15.
+f2bc5d570a269a5541475e122c4d4c405a314b2a
