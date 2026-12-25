@@ -1,0 +1,151 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 24,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "dev",
+            "displayName": "Dev (Debug, sin sanitizers)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/dev",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "VELLUM_ENABLE_SANITIZERS": "OFF",
+                "VELLUM_BUILD_TESTS": "ON"
+            }
+        },
+        {
+            "name": "dev-asan",
+            "displayName": "Dev + ASan/UBSan",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/dev-asan",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "VELLUM_ENABLE_SANITIZERS": "ON",
+                "VELLUM_BUILD_TESTS": "ON"
+            }
+        },
+        {
+            "name": "release",
+            "displayName": "Release (LTO)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/release",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "VELLUM_ENABLE_SANITIZERS": "OFF",
+                "VELLUM_BUILD_TESTS": "OFF",
+                "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "ON"
+            }
+        },
+        {
+            "name": "windows-dev",
+            "displayName": "Windows (RelWithDebInfo, pruebas y guiones)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/windows-dev",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "VELLUM_BUILD_TESTS": "ON",
+                "VELLUM_ENABLE_SCRIPTING": "ON",
+                "CMAKE_C_COMPILER": "clang-cl",
+                "CMAKE_CXX_COMPILER": "clang-cl",
+                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+                "VCPKG_TARGET_TRIPLET": "x64-windows-static-md",
+                "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreadedDLL",
+                "SKIA_CONFIG": "release",
+                "VELLUM_SKIA_PREBUILT": "ON"
+            }
+        },
+        {
+            "name": "windows-release",
+            "displayName": "Windows (Release)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/windows-release",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "VELLUM_BUILD_TESTS": "OFF",
+                "VELLUM_ENABLE_SCRIPTING": "OFF",
+                "CMAKE_C_COMPILER": "clang-cl",
+                "CMAKE_CXX_COMPILER": "clang-cl",
+                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+                "VCPKG_TARGET_TRIPLET": "x64-windows-static-md",
+                "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreadedDLL",
+                "SKIA_CONFIG": "release",
+                "VELLUM_SKIA_PREBUILT": "ON"
+            }
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "dev",
+            "configurePreset": "dev",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error",
+                "stopOnFailure": false
+            }
+        },
+        {
+            "name": "dev-asan",
+            "configurePreset": "dev-asan",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error",
+                "stopOnFailure": false
+            }
+        },
+        {
+            "name": "release",
+            "configurePreset": "release",
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "ignore",
+                "stopOnFailure": false
+            }
+        },
+        {
+            "name": "windows-dev",
+            "configurePreset": "windows-dev",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            },
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error",
+                "stopOnFailure": false
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "windows-dev",
+            "configurePreset": "windows-dev"
+        },
+        {
+            "name": "windows-release",
+            "configurePreset": "windows-release"
+        }
+    ]
+}
