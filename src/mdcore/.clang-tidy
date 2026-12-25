@@ -1,0 +1,13 @@
+---
+# Override for pure C code (src/mdcore/, include/vellum/mdcore/).
+# cppcoreguidelines-* and most of modernize-* assume C++ and do not apply here;
+# the memory safety and flow analysis checks relevant to C come first.
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  cert-*,
+  performance-*
+WarningsAsErrors: ''
+HeaderFilterRegex: '(include/vellum/mdcore/|src/mdcore/).*'
+FormatStyle: file
