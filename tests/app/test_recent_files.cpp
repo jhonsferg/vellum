@@ -98,21 +98,16 @@ TEST_CASE("RecentFiles persiste y carga correctamente", "[recent]") {
         RecentFiles recent;
         recent.add("/home/user/doc1.md");
         recent.add("/home/user/doc2.md");
-        REQUIRE(recent.save(test_dir));
+        REQUIRE(recent.save(test_dir + "/recent.toml"));
     }
 
     {
         RecentFiles loaded;
-        loaded.load(test_dir);
+        loaded.load(test_dir + "/recent.toml");
         REQUIRE(loaded.size() == 2);
         CHECK(loaded.paths()[0] == "/home/user/doc2.md");
         CHECK(loaded.paths()[1] == "/home/user/doc1.md");
     }
 
     cleanup_test_dir(test_dir);
-}
-
-TEST_CASE("RecentFiles::config_path genera la ruta correcta", "[recent]") {
-    CHECK(RecentFiles::config_path("/home/user/.config/vellum") ==
-          "/home/user/.config/vellum/recent_files.txt");
 }
