@@ -122,16 +122,13 @@ endif()
 if(VELLUM_USE_TREE_SITTER)
     FetchContent_Declare(tree_sitter
         GIT_REPOSITORY https://github.com/tree-sitter/tree-sitter.git
-        GIT_TAG v0.24.4
-        GIT_SHALLOW TRUE)
+        GIT_TAG fc8c1863e2e5724a0c40bb6e6cfc8631bfe5908b) # v0.24.4
     FetchContent_Declare(tree_sitter_c
         GIT_REPOSITORY https://github.com/tree-sitter/tree-sitter-c.git
-        GIT_TAG v0.23.4
-        GIT_SHALLOW TRUE)
+        GIT_TAG 3efee11f784605d44623d7dadd6cd12a0f73ea92) # v0.23.4
     FetchContent_Declare(tree_sitter_cpp
         GIT_REPOSITORY https://github.com/tree-sitter/tree-sitter-cpp.git
-        GIT_TAG v0.23.4
-        GIT_SHALLOW TRUE)
+        GIT_TAG f41e1a044c8a84ea9fa8577fdd2eab92ec96de02) # v0.23.4
 
     FetchContent_MakeAvailable(tree_sitter)
 
