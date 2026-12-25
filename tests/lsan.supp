@@ -1,0 +1,2 @@
+# Memory fontconfig retains on purpose until the process ends.
+leak:libfontconfig.so
