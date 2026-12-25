@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# PCManFM and PCManFM-Qt (LXDE, LXQt): DES-EMA file manager actions.
+[Desktop Entry]
+Type=Action
+Name=Open with Vellum
+Name[es]=Abrir con Vellum
+Icon=vellum
+Profiles=open;
+
+[X-Action-Profile open]
+MimeTypes=text/markdown;text/x-markdown;
+Exec=vellum %F
