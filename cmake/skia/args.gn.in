@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+#
+# Template of the Skia build flags (GN format). Rendered by
+# scripts/skia/build_skia.py into third_party/skia/out/<config>/args.gn.
+# GPU backend: Ganesh + Vulkan (see docs/adr/0001-ganesh-vs-graphite.md).
+
+is_official_build = true
+
+# Graphics backend: Ganesh over Vulkan, no GL fallback (see ADR 0001).
+skia_use_vulkan = true
+skia_enable_ganesh = true
+skia_use_gl = false
+
+# Required by SkParagraph (text shaping).
+skia_use_freetype = true
+skia_use_harfbuzz = true
+skia_use_icu = true
+
+# SVG images and badges (modules/svg).
+skia_enable_svg = true
+
+# Skia builds its vendored copies instead of the system ones: the local Arch
+# system has freetype2/harfbuzz/icu/libpng/zlib/expat installed, but Windows
+# has no such system libraries. Always using the versions vendored by Skia puts
+# cross-platform reproducibility (Linux/Windows) above reusing what this
+# machine already has.
+skia_use_system_freetype2 = false
+skia_use_system_harfbuzz = false
+skia_use_system_icu = false
+skia_use_system_libpng = false
+skia_use_system_zlib = false
+skia_use_system_expat = false
