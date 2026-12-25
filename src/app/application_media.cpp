@@ -105,7 +105,7 @@ bool Application::paste_image() {
 
 void Application::toggle_autosave() {
     const bool on = !config_.autosave;
-    if (save_setting("autoguardado", on ? "si" : "no")) {
+    if (save_setting("editor.autosave", on)) {
         notify(on ? tr("Autoguardado activado") : tr("Autoguardado desactivado"));
     }
 }
