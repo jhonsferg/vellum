@@ -1107,6 +1107,13 @@ void DocumentRenderer::layout_edit(const Theme& theme, float content_width, std:
                 static_cast<void>(quote_prefix(content, 8, line.state.quote));
             }
         }
+        // A code or data file looks like one block of its language.
+        if (!source_language_.empty()) {
+            line.state = MarkdownState{};
+            line.state.fence = '~';
+            line.state.fence_length = std::string_view::npos;
+            line.state.language = source_language_;
+        }
         line.after_blank =
             first ||
             text.substr(lines.back().start, lines.back().length).find_first_not_of(" \t") ==

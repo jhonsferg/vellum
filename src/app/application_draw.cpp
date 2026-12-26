@@ -57,7 +57,9 @@ void Application::draw_frame(SkCanvas* canvas) {
                                         find_bar_.visible() ? &matches_ : nullptr, match_index_);
     } else {
         // Code and data files are edited as they are written.
-        document_renderer_.set_live(live_editing_ && editor::code_language(tab.file_path).empty());
+        const std::string_view language = editor::code_language(tab.file_path);
+        document_renderer_.set_live(live_editing_ && language.empty());
+        document_renderer_.set_source_language(language);
         document_renderer_.set_base_dir(base_dir(tab));
         document_renderer_.draw_edit(
             canvas, theme_, content_width(), vp.height, tab.text_buffer.content(),
