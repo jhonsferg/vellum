@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 #include "editor/preprocess.h"
 
+#include <algorithm>
+#include <cctype>
 #include <map>
+#include <utility>
 #include <vector>
 
 #include "i18n/i18n.h"
@@ -251,6 +254,52 @@ std::string preprocess(std::string_view source) {
             out += number + ". " + note->text + " [↩](#fnref-" + number + ")\n";
         }
     }
+    return out;
+}
+
+std::string_view code_language(std::string_view path) {
+    constexpr std::pair<std::string_view, std::string_view> kLanguages[] = {
+        {"toml", "toml"},     {"json", "json"}, {"yaml", "yaml"}, {"yml", "yaml"},
+        {"ini", "ini"},       {"conf", "ini"},  {"xml", "xml"},   {"c", "c"},
+        {"h", "cpp"},         {"cpp", "cpp"},   {"hpp", "cpp"},   {"py", "python"},
+        {"js", "javascript"}, {"sh", "bash"},   {"css", "css"},   {"cmake", "cmake"}};
+    const size_t dot = path.find_last_of("./\\");
+    if (dot == std::string_view::npos || path[dot] != '.') {
+        return {};
+    }
+    std::string extension(path.substr(dot + 1));
+    for (char& c : extension) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    for (const auto& [known, language] : kLanguages) {
+        if (extension == known) {
+            return language;
+        }
+    }
+    return {};
+}
+
+std::string preview_source(std::string_view source, std::string_view path) {
+    const std::string_view language = code_language(path);
+    if (language.empty()) {
+        return preprocess(source);
+    }
+    // A fence longer than any run of backticks in the file.
+    size_t longest = 2;
+    size_t run = 0;
+    for (const char c : source) {
+        run = c == '`' ? run + 1 : 0;
+        longest = std::max(longest, run);
+    }
+    const std::string fence(longest + 1, '`');
+    std::string out = fence;
+    out += language;
+    out += '\n';
+    out += source;
+    if (!source.empty() && source.back() != '\n') {
+        out += '\n';
+    }
+    out += fence + '\n';
     return out;
 }
 

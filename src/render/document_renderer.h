@@ -95,8 +95,10 @@ class DocumentRenderer {
     /// @brief Live view: in the lines without the cursor, hides the markers and
     /// draws tables, images, formulas and diagrams formatted.
     void set_live(bool on) {
-        live_ = on;
-        invalidate();
+        if (on != live_) {
+            live_ = on;
+            invalidate();
+        }
     }
     /// @brief Whether the live view is on.
     [[nodiscard]] bool live() const { return live_; }

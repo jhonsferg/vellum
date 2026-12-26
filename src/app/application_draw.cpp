@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "app/application.h"
+#include "editor/preprocess.h"
 #include "i18n/i18n.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
@@ -53,6 +54,8 @@ void Application::draw_frame(SkCanvas* canvas) {
                                         vp.height, selection_,
                                         find_bar_.visible() ? &matches_ : nullptr, match_index_);
     } else {
+        // Code and data files are edited as they are written.
+        document_renderer_.set_live(live_editing_ && editor::code_language(tab.file_path).empty());
         document_renderer_.set_base_dir(base_dir(tab));
         document_renderer_.draw_edit(
             canvas, theme_, content_width(), vp.height, tab.text_buffer.content(),

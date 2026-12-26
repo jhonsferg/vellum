@@ -60,7 +60,8 @@ void DocumentTab::load(std::string source, std::string path) {
 
 void DocumentTab::reparse() {
     paragraph_builder.clear();  // lazy blocks point into the previous tree
-    document = vellum::mdcore::Document::parse(editor::preprocess(text_buffer.content()));
+    document =
+        vellum::mdcore::Document::parse(editor::preview_source(text_buffer.content(), file_path));
     stale = false;
     words_valid = false;
 }
