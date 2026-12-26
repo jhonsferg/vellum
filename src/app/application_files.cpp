@@ -79,8 +79,8 @@ void Application::modal_event(const platform::InputEvent& event) {
         default:
             break;
     }
-    const auto width = static_cast<float>(gpu_context_.width());
-    const auto height = static_cast<float>(gpu_context_.height());
+    const auto width = view_width();
+    const auto height = view_height();
     platform::InputEvent input = event;
     if (file_dialog_) {
         if (event.type == InputEventType::KeyDown && event.ctrl && event.key_code == SDLK_V) {
