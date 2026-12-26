@@ -141,6 +141,9 @@ class DocumentRenderer {
                    std::string_view text, size_t cursor_pos, size_t selection_anchor,
                    bool cursor_visible, float scroll_offset,
                    const std::vector<vellum::editor::Range>* matches = nullptr, size_t current = 0);
+    /// @brief Where the last draw_edit() left the cursor, relative to the viewport,
+    /// whether or not it was blinking; empty if it is inside a drawn block.
+    [[nodiscard]] const std::optional<SkRect>& drawn_caret() const { return drawn_caret_; }
     /// @brief Cursor rectangle (byte `pos`) in document coordinates.
     [[nodiscard]] SkRect edit_caret_rect(const Theme& theme, float content_width,
                                          std::string_view text, size_t pos);
@@ -228,6 +231,7 @@ class DocumentRenderer {
     [[nodiscard]] size_t edit_line_of(size_t pos) const;
     [[nodiscard]] size_t edit_line_at(float y) const;
 
+    std::optional<SkRect> drawn_caret_;
     LinkDefinitions links_;
     std::vector<EditLine> edit_lines_;
     std::string edit_text_;
