@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+# The title of a pull request becomes its merge commit, and the release workflow
+# reads the next version from it: reject titles it would not understand.
+name: PR title
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  title:
+    name: PR title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the format
+        # Through the environment: a title is text from outside, never a script.
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if ! [[ $TITLE =~ ^(feat|fix|refactor|docs|style|chore)!?:\ [^[:space:]] ]]; then
+            echo "::error::Use 'type: description' with feat, fix, refactor, docs, style or chore; add ! for a big change."
+            exit 1
+          fi
+          if [[ $AUTHOR != "dependabot[bot]" && ${#TITLE} -gt 72 ]]; then
+            echo "::error::The title is ${#TITLE} characters long; the limit is 72."
+            exit 1
+          fi
