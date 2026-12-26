@@ -471,6 +471,7 @@ void FileDialog::draw(SkCanvas* canvas, float width, float height,
     canvas->drawRect(
         SkRect::MakeXYWH(caret, at.field.top() + 8.0F, 1.5F, at.field.height() - 16.0F),
         fill(theme.chrome_accent_color));
+    spot_ = TextSpot{at.field, caret - at.field.left()};
 
     if (!confirm_.empty()) {
         text(canvas, tr("Ya existe: se reemplazará"), at.all.left(),
