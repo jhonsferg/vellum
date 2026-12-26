@@ -4,7 +4,9 @@
 
 #include "editor/preprocess.h"
 
+using vellum::editor::code_language;
 using vellum::editor::preprocess;
+using vellum::editor::preview_source;
 
 namespace {
 bool has(const std::string& text, const std::string& part) {
@@ -44,4 +46,15 @@ TEST_CASE("Las fórmulas en varias líneas se juntan", "[preprocess][math]") {
     CHECK(preprocess("```\n$$\na\n$$\n```\n") == "```\n$$\na\n$$\n```\n");
     CHECK(preprocess("$$\nsin cerrar\n") == "$$\nsin cerrar\n");
     CHECK(preprocess("cuesta $$ mucho\n") == "cuesta $$ mucho\n");
+}
+
+TEST_CASE("Los ficheros de código o datos se previsualizan como código", "[preprocess]") {
+    CHECK(code_language("/a/config.TOML") == "toml");
+    CHECK(code_language("C:\\x\\a.yml") == "yaml");
+    for (const char* path : {"", "notas.md", "LEEME", "texto.txt", "carpeta.toml/notas"}) {
+        CHECK(code_language(path).empty());
+    }
+    CHECK(preview_source("# x\n", "a.toml") == "```toml\n# x\n```\n");
+    CHECK(preview_source("a ```` b", "a.json") == "`````json\na ```` b\n`````\n");
+    CHECK(preview_source("# x\n", "a.md") == "# x\n");
 }
