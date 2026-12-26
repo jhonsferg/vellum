@@ -102,6 +102,14 @@ class DocumentRenderer {
     }
     /// @brief Whether the live view is on.
     [[nodiscard]] bool live() const { return live_; }
+    /// @brief Language of a code or data file, whose lines are coloured as that
+    /// language and never read as Markdown; empty for Markdown.
+    void set_source_language(std::string_view language) {
+        if (language != source_language_) {
+            source_language_ = language;
+            invalidate();
+        }
+    }
     /// @brief Folder of the document, for the images of the blocks.
     void set_base_dir(const std::string& dir) {
         if (dir != base_dir_) {
@@ -160,6 +168,7 @@ class DocumentRenderer {
     size_t active_from_ = 1;  // empty while from > to
     size_t active_to_ = 0;
     std::string base_dir_;
+    std::string source_language_;
     struct Rendered;
     std::vector<LineBlock> blocks_;
     std::vector<std::shared_ptr<Rendered>> rendered_;  // one per block
