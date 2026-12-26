@@ -12,8 +12,7 @@
 namespace vellum::app {
 
 bool Application::outline_visible() const {
-    return !reading_mode_ && outline_open_ &&
-           gpu_context_.width() > 2 * static_cast<int>(ui::OutlinePanel::kWidth);
+    return !reading_mode_ && outline_open_ && view_width() > 2.0F * ui::OutlinePanel::kWidth;
 }
 
 // Toolbar button: opens or closes the panel on the view it had.

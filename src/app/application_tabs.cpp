@@ -122,7 +122,7 @@ void Application::save_session() {
     if ((window & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN)) == 0) {
         session_.maximized = (window & SDL_WINDOW_MAXIMIZED) != 0;
         if (!session_.maximized) {
-            SDL_GetWindowSize(window_.native_handle(), &session_.width, &session_.height);
+            window_.size(session_.width, session_.height);
         }
     }
     session_.zoom = zoom_;
@@ -221,8 +221,7 @@ void Application::open_tab_menu(size_t index, float x, float y) {
                         {kCopyPath, tr("Copiar ruta"), has_path},
                         {kOpenFolder, tr("Abrir carpeta"), has_path},
                         {kReopen, tr("Reabrir cerrada  (Ctrl+Shift+T)"), !closed_.empty()}},
-                       static_cast<float>(gpu_context_.width()),
-                       static_cast<float>(gpu_context_.height()));
+                       view_width(), view_height());
     needs_redraw_ = true;
 }
 
@@ -307,8 +306,7 @@ void Application::open_document_menu(float x, float y) {
     }
     items.push_back({kFind, tr("Buscar…"), true, "Ctrl+F"});
     items.push_back({kToggleView, edit ? tr("Ver el documento") : tr("Editar"), true, "Ctrl+E"});
-    context_menu_.open(x, y, std::move(items), static_cast<float>(gpu_context_.width()),
-                       static_cast<float>(gpu_context_.height()));
+    context_menu_.open(x, y, std::move(items), view_width(), view_height());
     needs_redraw_ = true;
 }
 

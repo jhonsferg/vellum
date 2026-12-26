@@ -37,13 +37,15 @@ void Application::draw_frame(SkCanvas* canvas) {
     sync_menu();
     auto& tab = active_tab();
     const render::ContentViewport vp = compute_viewport();
-    const auto width = static_cast<float>(gpu_context_.width());
-    const auto height = static_cast<float>(gpu_context_.height());
+    const auto width = view_width();
+    const auto height = view_height();
 
     refresh_matches(false);
     refresh_outline();
     materialize_view();
     canvas->clear(theme_.background_color);
+    canvas->save();
+    canvas->scale(scale_, scale_);
 
     // Content (clipped to the viewport).
     canvas->save();
@@ -149,6 +151,7 @@ void Application::draw_frame(SkCanvas* canvas) {
     if (message_dialog_) {
         message_dialog_->draw(canvas, width, height, theme_);
     }
+    canvas->restore();
     tabs_moved_ = false;
 }
 

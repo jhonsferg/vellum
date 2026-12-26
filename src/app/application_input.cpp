@@ -223,7 +223,7 @@ void Application::select_unit(float local_x, float local_y) {
 }
 
 void Application::handle_mouse_down(float x, float y, int clicks) {
-    const auto width = static_cast<float>(gpu_context_.width());
+    const auto width = view_width();
     if (find_click(x, y)) {
         return;
     }
@@ -341,8 +341,7 @@ void Application::handle_mouse_move(float x, float y) {
     }
     custom_menu_.handle_mouse_move(x, y);
     if (!reading_mode_ && !custom_menu_.is_open()) {
-        needs_redraw_ =
-            toolbar_.hover(x, y, static_cast<float>(gpu_context_.width())) || needs_redraw_;
+        needs_redraw_ = toolbar_.hover(x, y, view_width()) || needs_redraw_;
     } else {
         toolbar_.leave();
     }

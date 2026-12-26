@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -29,6 +30,10 @@ bool ensure_video_subsystem() {
         return false;
     }
     return true;
+}
+
+int scaled(int value, float factor) {
+    return static_cast<int>(std::lround(static_cast<float>(value) * factor));
 }
 
 void release_video_subsystem() {
@@ -60,6 +65,10 @@ Window::Window(std::string_view title, int32_t width, int32_t height) {
     // SDL3 sends no SDL_EVENT_TEXT_INPUT unless it is enabled for the window.
     // Without this, typing in the editor produced no events at all.
     SDL_StartTextInput(window_);
+
+    if (const float scale = content_scale(); scale != 1.0F) {
+        SDL_SetWindowSize(window_, scaled(width, scale), scaled(height, scale));
+    }
 }
 
 Window::~Window() { destroy(); }
@@ -85,9 +94,26 @@ void Window::destroy() noexcept {
     }
 }
 
+float Window::content_scale() const {
+    // Where the system already works in units (Wayland), the density cancels it out.
+    const float display = SDL_GetWindowDisplayScale(window_);
+    const float density = SDL_GetWindowPixelDensity(window_);
+    return display > 0.0F && density > 0.0F ? display / density : 1.0F;
+}
+
+void Window::size(int& width, int& height) const {
+    SDL_GetWindowSize(window_, &width, &height);
+    const float scale = content_scale();
+    width = scaled(width, 1.0F / scale);
+    height = scaled(height, 1.0F / scale);
+}
+
 void Window::place(int width, int height) {
     if (width <= 0 || height <= 0) {
         SDL_GetWindowSize(window_, &width, &height);
+    } else {
+        width = scaled(width, content_scale());
+        height = scaled(height, content_scale());
     }
     SDL_Rect screen{};
     if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window_), &screen)) {
@@ -116,8 +142,10 @@ void Window::set_text_input_area(int x, int y, int width, int height, int cursor
         return;
     }
     text_area_ = wanted;
-    const SDL_Rect area{x, y, width, height};
-    SDL_SetTextInputArea(window_, &area, cursor);
+    const float scale = content_scale();
+    const SDL_Rect area{scaled(x, scale), scaled(y, scale), scaled(width, scale),
+                        scaled(height, scale)};
+    SDL_SetTextInputArea(window_, &area, scaled(cursor, scale));
 }
 
 void Window::show() { SDL_ShowWindow(window_); }
@@ -129,6 +157,10 @@ bool Window::poll_events(InputEvent& out_event) {
     }
 
     out_event = translate_sdl_event(sdl_event);
+    // Zero for the events without a pointer.
+    const float scale = content_scale();
+    out_event.mouse_x /= scale;
+    out_event.mouse_y /= scale;
     return true;
 }
 

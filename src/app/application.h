@@ -287,6 +287,9 @@ class Application {
     void relayout();
     [[nodiscard]] static std::string base_dir(const DocumentTab& tab);
     void draw_frame(SkCanvas* canvas);
+    /// Size of the window in interface units, which is what everything is laid out in.
+    [[nodiscard]] float view_width() const;
+    [[nodiscard]] float view_height() const;
     void draw_empty_state(SkCanvas* canvas, const render::ContentViewport& vp) const;
     void save_screenshot(SkSurface* surface, const std::string& path);
     void scroll_to(float offset);
@@ -310,6 +313,7 @@ class Application {
     [[nodiscard]] std::vector<std::string> tab_display_names() const;
 
     platform::Window window_;
+    float scale_ = window_.content_scale();  // of the screen the window is on
     render::GpuContext gpu_context_;
     render::Theme theme_;
     render::DocumentRenderer document_renderer_;
