@@ -2,7 +2,10 @@
 #   cd packaging/arch && makepkg -si
 # The first build downloads and compiles Skia (several GB).
 pkgname=vellum
-pkgver=0.1.0
+# VELLUM_VERSION, or else the latest tag of the checkout (cmake/Version.cmake).
+_tag=$(git -C "${BASH_SOURCE[0]%/*}" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null)
+pkgver=${VELLUM_VERSION:-${_tag#v}}
+pkgver=${pkgver:-0.1.0}
 pkgrel=1
 pkgdesc="Visor y editor de Markdown nativo, dibujado con Skia sobre Vulkan"
 arch=('x86_64')
@@ -24,7 +27,8 @@ build() {
     cmake -S "$startdir/../.." -B "$srcdir/build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
-        -DVELLUM_BUILD_TESTS=OFF
+        -DVELLUM_BUILD_TESTS=OFF \
+        -DVELLUM_VERSION="$pkgver"
     cmake --build "$srcdir/build"
 }
 

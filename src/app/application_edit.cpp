@@ -167,8 +167,8 @@ void Application::setup_menu_callbacks() {
     cb.on_find = [this](bool replace) { open_find(replace); };
     cb.on_about = [this]() {
         ask(tr("Acerca de vellum"),
-            tr("vellum 0.1.0\nVisor y editor de Markdown nativo, dibujado por GPU.\n"
-               "Skia, SDL3 y md4c."),
+            std::string("vellum " VELLUM_VERSION "\n") +
+                tr("Visor y editor de Markdown nativo, dibujado por GPU.\nSkia, SDL3 y md4c."),
             {{0, tr("Cerrar")}}, 0);
     };
     cb.on_open_recent = [this](size_t index) {
