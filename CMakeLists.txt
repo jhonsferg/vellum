@@ -99,6 +99,8 @@ if(WIN32)
          DESTINATION ${CMAKE_BINARY_DIR}/${_dir})
   endforeach()
   include(packaging/windows/installer.cmake)
+else()
+  include(packaging/linux/packages.cmake)
 endif()
 
 if(VELLUM_BUILD_TESTS)
