@@ -5,6 +5,9 @@
  *  text, and which groups of lines are drawn as one block. */
 #pragma once
 
+#include <functional>
+#include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,10 +18,11 @@ namespace vellum::render {
 
 /// @brief A marker that is not shown.
 struct HiddenMark {
-    size_t start = 0;            ///< byte in the line
-    size_t length = 0;           ///< Length in bytes.
-    bool opening = false;        ///< goes before its content
-    std::string_view instead{};  ///< what is shown instead (bullet, box)
+    size_t start = 0;                                    ///< byte in the line
+    size_t length = 0;                                   ///< Length in bytes.
+    bool opening = false;                                ///< goes before its content
+    std::string_view instead{};                          ///< what is shown instead (bullet, box)
+    bool operator==(const HiddenMark&) const = default;  ///< Field by field equality.
 };
 
 /// @brief Format bits of a span in the live view.
@@ -36,9 +40,10 @@ enum LiveFlag : unsigned {
 
 /// @brief A formatted span of a line.
 struct LiveStyle {
-    size_t offset = 0;   ///< byte in the written line
-    size_t length = 0;   ///< Length in bytes.
-    unsigned flags = 0;  ///< LiveFlag bits.
+    size_t offset = 0;                                  ///< byte in the written line
+    size_t length = 0;                                  ///< Length in bytes.
+    unsigned flags = 0;                                 ///< LiveFlag bits.
+    bool operator==(const LiveStyle&) const = default;  ///< Field by field equality.
 };
 
 /// @brief What stands for an image or a formula in the shown text (U+FFFC).
@@ -46,12 +51,32 @@ inline constexpr std::string_view kLiveObjectMark = "\xEF\xBF\xBC";
 
 /// @brief An image or a formula between the text of a line.
 struct LiveObject {
-    size_t offset = 0;      ///< byte in the written line
-    size_t length = 0;      ///< Length of the whole construct, in bytes.
-    std::string_view text;  ///< Image source, or formula without its dollars.
-    std::string_view alt;   ///< Alternative text of an image.
-    bool formula = false;   ///< Formula instead of image.
-    bool display = false;   ///< Written with "$$".
+    size_t offset = 0;     ///< byte in the written line
+    size_t length = 0;     ///< Length of the whole construct, in bytes.
+    std::string text;      ///< Image source, or formula without its dollars.
+    std::string alt;       ///< Alternative text of an image.
+    bool formula = false;  ///< Formula instead of image.
+    bool display = false;  ///< Written with "$$".
+    float width = 0.0F;    ///< Width asked for by <img>, or 0.
+    float height = 0.0F;   ///< Height asked for by <img>, or 0.
+    bool operator==(const LiveObject&) const = default;  ///< Field by field equality.
+};
+
+/// @brief The "[label]: address" lines of a document, by normalised label.
+using LinkDefinitions = std::map<std::string, std::string, std::less<>>;
+
+/// @brief Format of a line that depends on the other lines of its paragraph.
+struct InlineSpans {
+    std::vector<HiddenMark> marks;                        ///< sorted and non-overlapping
+    std::vector<LiveStyle> styles;                        ///< sorted and non-overlapping
+    std::vector<LiveObject> objects;                      ///< Images and formulas, in order.
+    bool operator==(const InlineSpans&) const = default;  ///< Field by field equality.
+};
+
+/// @brief What a line needs to know about the rest of the document.
+struct LineContext {
+    const LinkDefinitions* links = nullptr;  ///< For links and images by reference.
+    const InlineSpans* joined = nullptr;     ///< Replaces what the line alone would say.
 };
 
 /// @brief How one line looks without the cursor.
@@ -75,7 +100,19 @@ struct LiveLine {
 /// @brief How a line shows. `after_blank`: the previous line is empty, so "---"
 /// is a rule and not the underline of a heading.
 [[nodiscard]] LiveLine live_line(std::string_view line, const MarkdownState& state, bool first_line,
-                                 bool after_blank = true);
+                                 bool after_blank = true, const LineContext& context = {});
+
+/// @brief The link definitions written anywhere in the document.
+[[nodiscard]] LinkDefinitions link_definitions(const std::vector<std::string_view>& lines);
+
+/// @brief Reads each paragraph of several lines as a whole, so that emphasis,
+/// links and HTML may start on one line and end on another. One entry per line,
+/// null where the line can be read alone.
+[[nodiscard]] std::vector<std::shared_ptr<const InlineSpans>> paragraph_spans(
+    const std::vector<std::string_view>& lines, const LinkDefinitions& links);
+
+/// @brief Which lines belong to a code block written with four spaces.
+[[nodiscard]] std::vector<bool> indented_code_lines(const std::vector<std::string_view>& lines);
 
 /// @brief Byte where the text of a list item or quoted line starts, after its
 /// quote marks, indentation, bullet or number and task box; 0 if it has none.
