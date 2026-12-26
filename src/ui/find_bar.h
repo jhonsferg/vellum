@@ -5,8 +5,11 @@
  *  @brief Find and replace bar. */
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
+
+#include "ui/style.h"
 
 class SkCanvas;
 
@@ -49,6 +52,8 @@ class FindBar {
     /// @brief Replacement text.
     [[nodiscard]] const std::string& replacement() const { return replacement_; }
 
+    /// @brief The field with the cursor in the last drawing.
+    [[nodiscard]] const std::optional<TextSpot>& text_spot() const { return spot_; }
     /// @brief Window coordinates; `top` and `right` mark the corner of the document.
     void draw(SkCanvas* canvas, const render::Theme& theme, float right, float top, size_t current,
               size_t count);
@@ -64,6 +69,7 @@ class FindBar {
     std::string replacement_;
     float left_ = -1000.0F;
     float top_ = -1000.0F;
+    std::optional<TextSpot> spot_;
 };
 
 }  // namespace vellum::ui
