@@ -544,7 +544,8 @@ struct Widths {
 
 DocumentRenderer::Shaped DocumentRenderer::make_line(const Theme& theme, std::string_view content,
                                                      const MarkdownState& state, bool first_line,
-                                                     bool hide, bool after_blank) const {
+                                                     bool hide, bool after_blank,
+                                                     const InlineSpans* joined) const {
     textlayout::TextStyle style;
     style.setColor(theme.text_color);
     style.setFontFamilies({SkString(theme.monospace_font_family.c_str())});
@@ -567,7 +568,8 @@ DocumentRenderer::Shaped DocumentRenderer::make_line(const Theme& theme, std::st
     paragraph_style.setTextStyle(style);
     const bool prose = hide && !is_code(content, state);
     // Code lines also lose markers: their fences and quote marks.
-    LiveLine formatted = hide ? live_line(content, state, first_line, after_blank) : LiveLine{};
+    LiveLine formatted =
+        hide ? live_line(content, state, first_line, after_blank, {&links_, joined}) : LiveLine{};
     Shaped shaped;
     // Images and formulas that can be drawn; the others stay as written.
     std::vector<size_t> object_at;  // byte in the line
@@ -578,7 +580,7 @@ DocumentRenderer::Shaped DocumentRenderer::make_line(const Theme& theme, std::st
         if (object.formula) {
             const float size = style.getFontSize() * (object.display ? 1.15F : 1.05F);
             auto formula =
-                math::build(std::string(object.text), size,
+                math::build(object.text, size,
                             formatted.heading > 0 ? theme.md_heading_color : theme.text_color,
                             object.display, room);
             if (formula) {
@@ -589,12 +591,21 @@ DocumentRenderer::Shaped DocumentRenderer::make_line(const Theme& theme, std::st
                 image.formula = std::move(formula->picture);
             }
         } else {
-            const ImageResult result =
-                ImageStore::instance().get(std::string(object.text), base_dir_, room);
+            const ImageResult result = ImageStore::instance().get(object.text, base_dir_, room);
             if (result.state == ImageState::Ready) {
                 image.image = result.image;
                 image.width = result.width;
                 image.height = result.height;
+                // <img> may ask for a size; with one side, the other keeps the shape.
+                if ((object.width > 0.0F || object.height > 0.0F) && result.width > 0.0F &&
+                    result.height > 0.0F) {
+                    const float ratio = result.height / result.width;
+                    const float wanted = object.width > 0.0F ? object.width : object.height / ratio;
+                    image.width = std::min(wanted, room);
+                    image.height = object.width > 0.0F && object.height > 0.0F
+                                       ? object.height * image.width / wanted
+                                       : image.width * ratio;
+                }
             }
         }
         if (image.image || image.formula) {
@@ -841,7 +852,7 @@ textlayout::Paragraph& DocumentRenderer::line_paragraph(const Theme& theme, std:
     EditLine& line = edit_lines_[index];
     if (!line.shaped.paragraph) {
         line.shaped = make_line(theme, text.substr(line.start, line.length), line.state, index == 0,
-                                hides(index), line.after_blank);
+                                hides(index), line.after_blank, line.joined.get());
     }
     return *line.shaped.paragraph;
 }
@@ -1018,6 +1029,7 @@ void DocumentRenderer::layout_edit(const Theme& theme, float content_width, std:
         float height = 0.0F;
         Shaped shaped;
         MarkdownState state;
+        std::shared_ptr<const InlineSpans> joined;
     };
     std::unordered_map<std::string_view, Cached> previous;
     if (same_width) {
@@ -1029,6 +1041,7 @@ void DocumentRenderer::layout_edit(const Theme& theme, float content_width, std:
             Cached& cached = previous[std::string_view(edit_text_).substr(line.start, line.length)];
             cached.height = line.height;
             cached.state = line.state;
+            cached.joined = line.joined;
             if (line.shaped.paragraph) {
                 cached.shaped = std::move(line.shaped);
             }
@@ -1055,36 +1068,75 @@ void DocumentRenderer::layout_edit(const Theme& theme, float content_width, std:
     const float prose_row =
         live_ ? make_line(theme, "M", {}, false, false).paragraph->getHeight() : row;
 
+    // In live view some lines depend on others: definitions, paragraphs, indented code.
+    std::vector<std::string_view> views;
+    LinkDefinitions links;
+    std::vector<std::shared_ptr<const InlineSpans>> joined;
+    std::vector<bool> indented;
+    if (live_) {
+        for (size_t at = 0;;) {
+            const size_t end = std::min(text.find('\n', at), text.size());
+            views.push_back(text.substr(at, end - at));
+            if (end == text.size()) {
+                break;
+            }
+            at = end + 1;
+        }
+        links = link_definitions(views);
+        joined = paragraph_spans(views, links);
+        indented = indented_code_lines(views);
+    }
+    const bool links_changed = links != links_;
+    links_ = std::move(links);
+
     std::vector<EditLine> lines;
     float top = 0.0F;
     MarkdownState state;
     for (size_t start = 0;;) {
         const size_t end = std::min(text.find('\n', start), text.size());
         const std::string_view content = text.substr(start, end - start);
-        EditLine line{start, content.size(), top, 0.0F, state};
+        EditLine line{.start = start, .length = content.size(), .top = top, .state = state};
         const bool first = lines.empty();
+        if (live_) {
+            line.joined = joined[lines.size()];
+            // Indented code looks like a fenced block that nothing closes.
+            if (indented[lines.size()]) {
+                line.state.fence = '~';
+                line.state.fence_length = std::string_view::npos;
+                line.state.language.clear();
+                static_cast<void>(quote_prefix(content, 8, line.state.quote));
+            }
+        }
         line.after_blank =
             first ||
             text.substr(lines.back().start, lines.back().length).find_first_not_of(" \t") ==
                 std::string_view::npos;
-        if (const auto found = previous.find(content); found != previous.end()) {
+        const auto found = previous.find(content);
+        const bool same_look =
+            found != previous.end() && !links_changed &&
+            (found->second.joined && line.joined ? *found->second.joined == *line.joined
+                                                 : found->second.joined == line.joined);
+        if (same_look) {
             line.height = found->second.height;
             // Same font, other colours: the paragraph is rebuilt when painted.
-            if (found->second.state == state) {
+            if (found->second.state == line.state) {
                 line.shaped = std::move(found->second.shaped);
             }
         } else if (lines.size() < known.size() && known[lines.size()] >= 0.0F) {
             line.height = known[lines.size()];
         } else if (const auto columns = fixed_columns(content);
-                   (!live_ || is_code(content, state)) && columns && *columns <= fitting) {
+                   (!live_ || is_code(content, line.state)) && columns && *columns <= fitting) {
             line.height = row;
-        } else if (live_ && !is_code(content, state) && heading_level(content, state) == 0 &&
+        } else if (live_ && !is_code(content, line.state) && heading_level(content, state) == 0 &&
+                   content.find("<img") == std::string_view::npos &&
                    content.find('$') == std::string_view::npos &&
                    content.find("![") == std::string_view::npos &&
                    widths->fits(content, content_width)) {
             line.height = prose_row;
         } else {
-            line.height = make_line(theme, content, state, first, live_).paragraph->getHeight();
+            line.height = make_line(theme, content, line.state, first, live_, line.after_blank,
+                                    line.joined.get())
+                              .paragraph->getHeight();
         }
         state = advance_markdown(content, std::move(state), first);
         top += line.height;
