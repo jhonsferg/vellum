@@ -379,7 +379,10 @@ std::optional<std::string> export_html(std::string_view source, const std::strin
         [](const MD_CHAR* text, MD_SIZE size, void* out) {
             static_cast<std::string*>(out)->append(text, size);
         },
-        &body, MD_DIALECT_GITHUB | MD_FLAG_LATEXMATHSPANS, 0);
+        // Alerts and footnotes are vellum's own: see mark_alerts() and preprocess().
+        &body,
+        (MD_DIALECT_GITHUB & ~(MD_FLAG_ADMONITIONS | MD_FLAG_FOOTNOTES)) | MD_FLAG_LATEXMATHSPANS,
+        0);
     if (result != 0) {
         return std::nullopt;
     }

@@ -68,7 +68,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(MD4C_BUILD_HTML OFF CACHE BOOL "" FORCE)
 set(MD4C_BUILD_MD2HTML_EXECUTABLE OFF CACHE BOOL "" FORCE)
 add_subdirectory(third_party/md4c)
-# md4c is compiled from a copy with two fixes (see the script).
+# md4c is compiled from a patched copy (see the script).
 set(_md4c_fixed ${CMAKE_BINARY_DIR}/md4c-patched/md4c.c)
 add_custom_command(
   OUTPUT ${_md4c_fixed}
