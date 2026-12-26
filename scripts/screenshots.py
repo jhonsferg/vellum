@@ -63,8 +63,8 @@ def take(exe: Path, name: str, folder: Path, work: Path) -> bool:
 
     env = dict(os.environ, VELLUM_SCRIPT=str(script), HOME=str(home), USERPROFILE=str(home),
                APPDATA=str(home), LOCALAPPDATA=str(home))
-    for name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
-        env.pop(name, None)
+    for variable in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
+        env.pop(variable, None)
     code = subprocess.run([str(exe), str(folder / document)], env=env, timeout=120).returncode
     ok = code == 0 and shot.exists()
     if ok:
