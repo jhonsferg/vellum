@@ -297,13 +297,18 @@ void Application::open_file_as_tab(const std::string& path) {
 
 // ─── Layout ──────────────────────────────────────────────────────
 
+float Application::view_width() const { return static_cast<float>(gpu_context_.width()) / scale_; }
+
+float Application::view_height() const {
+    return static_cast<float>(gpu_context_.height()) / scale_;
+}
+
 render::ContentViewport Application::compute_viewport() const {
     render::ContentViewport vp;
     vp.x = outline_visible() ? ui::OutlinePanel::kWidth : 0.0F;
     vp.y = reading_mode_ ? 0.0F : ui::kTabsTop + ui::kTabBarHeight;
-    vp.width = static_cast<float>(gpu_context_.width()) - vp.x;
-    vp.height = static_cast<float>(gpu_context_.height()) - vp.y -
-                (reading_mode_ ? 0.0F : ui::kStatusbarHeight);
+    vp.width = view_width() - vp.x;
+    vp.height = view_height() - vp.y - (reading_mode_ ? 0.0F : ui::kStatusbarHeight);
     if (split_visible()) {
         vp.width = std::floor(vp.width / 2.0F);
     }
@@ -508,6 +513,12 @@ void Application::tick() {
 
     if (resize_pending_) {
         apply_resize();
+    }
+    // Moved to another screen, or its scale was changed.
+    if (const float scale = window_.content_scale(); scale != scale_) {
+        scale_ = scale;
+        needs_redraw_ = true;
+        relayout();
     }
     // Only the visible tab: the others are laid out when activated.
     if (images_loaded_.exchange(false)) {
