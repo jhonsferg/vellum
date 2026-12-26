@@ -110,6 +110,16 @@ void Window::place(int width, int height) {
 
 void Window::maximize() { SDL_MaximizeWindow(window_); }
 
+void Window::set_text_input_area(int x, int y, int width, int height, int cursor) {
+    const std::array<int, 5> wanted{x, y, width, height, cursor};
+    if (wanted == text_area_) {
+        return;
+    }
+    text_area_ = wanted;
+    const SDL_Rect area{x, y, width, height};
+    SDL_SetTextInputArea(window_, &area, cursor);
+}
+
 void Window::show() { SDL_ShowWindow(window_); }
 
 bool Window::poll_events(InputEvent& out_event) {
