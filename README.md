@@ -47,7 +47,22 @@ It needs a GPU with a Vulkan driver. The drawn interface is not exposed to scree
 
 ## Install
 
-On Arch Linux, as a package that `pacman` can remove:
+Download the file for your system from the
+[latest release](https://github.com/jhonsferg/vellum/releases/latest):
+
+| System | File | Install |
+|---|---|---|
+| Windows 10 and 11 | `...-windows-x64.exe` | run it, or unpack the `.zip` |
+| Debian 13, Ubuntu 26.04 | `.deb` of your system | `sudo apt install ./file.deb` |
+| Fedora 45 | `.rpm` | `sudo dnf install ./file.rpm` |
+| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U file.pkg.tar.zst` |
+| Other distributions | `.AppImage` | `chmod +x file.AppImage`, then run it |
+
+The files are not signed, so Windows SmartScreen warns before running the installer. Each release
+lists the checksums, and `gh attestation verify <file> --repo jhonsferg/vellum` checks where a file
+was built.
+
+To build it yourself on Arch Linux, as a package that `pacman` can remove:
 
 ```bash
 git clone --recurse-submodules git@github.com:jhonsferg/vellum.git
@@ -56,6 +71,7 @@ makepkg -si
 ```
 
 The first build downloads and compiles Skia, which takes a while and several gigabytes of disk.
+
 | System | Guide |
 |---|---|
 | Arch, Debian, Fedora: tools, building, installing | [docs/building.md](docs/building.md) |

@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: MIT
+# Each push to main is built and tested. When the pull requests merged since the
+# last tag ask for a release (.github/release/plan.py), it builds every package,
+# tags the commit and publishes the release, all in this run: a tag made with
+# the workflow's token would not start another one.
+# Pull requests that touch the packaging build the packages but publish nothing.
+#
+# Supply chain: actions, images and downloaded tools are pinned; release builds
+# use no cache; the files carry checksums and a build attestation.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "*.md"]
+  pull_request:
+    branches: [main]
+    paths: [".github/**", "packaging/**", "cmake/**", "CMakeLists.txt", "vcpkg.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Next version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        run: python3 .github/release/plan.py | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: Build and test
+    if: github.event_name != 'pull_request'
+    needs: plan
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+
+  packages:
+    name: Package (${{ matrix.label }})
+    needs: plan
+    if: github.event_name == 'pull_request' || needs.plan.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: debian13
+            kind: deb
+            image: debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+          - label: ubuntu26.04
+            kind: deb
+            image: ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+          - label: fedora45
+            kind: rpm
+            image: fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+          - label: arch
+            kind: arch
+            image: archlinux@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+          - label: appimage
+            kind: appimage
+            # The oldest system supported, so that it runs on newer ones.
+            image: ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Build the package
+        env:
+          VELLUM_VERSION: ${{ needs.plan.outputs.version }}
+          IMAGE: ${{ matrix.image }}
+          KIND: ${{ matrix.kind }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          docker run --rm -e VELLUM_VERSION -e OUT_OWNER="$(id -u):$(id -g)" \
+            -v "$PWD":/src:ro -v "$PWD/dist":/out "$IMAGE" \
+            /src/packaging/linux/build-package.sh "$KIND" "$LABEL"
+      - name: Install it in a clean system
+        env:
+          IMAGE: ${{ matrix.image }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          docker run --rm -v "$PWD/dist":/pkg:ro \
+            -v "$PWD/.github/release/smoke-test.sh":/smoke-test.sh:ro \
+            "$IMAGE" sh /smoke-test.sh "$KIND"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [plan, build, packages]
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write     # creates the tag and the release
+      id-token: write     # signs the provenance
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vellum-windows
+          path: dist
+      - name: Checksums and notes
+        run: |
+          (cd dist && sha256sum vellum-* > SHA256SUMS)
+          python3 .github/release/plan.py --notes notes.md --repository "$GITHUB_REPOSITORY"
+      # Lets anyone check with `gh attestation verify` that a file was built here.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/vellum-*
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "vellum $VERSION" --notes-file notes.md dist/*
