@@ -36,13 +36,13 @@ std::string plain(std::string_view title) {
 
 bool Application::split_visible() const {
     return split_ && chrome_.view_mode() == ui::ViewMode::Edit && !reading_mode_ &&
-           static_cast<float>(gpu_context_.width()) >= 2.0F * kMinPane;
+           view_width() >= 2.0F * kMinPane;
 }
 
 render::ContentViewport Application::preview_viewport() const {
     render::ContentViewport vp = compute_viewport();
     vp.x += vp.width + 1.0F;
-    vp.width = static_cast<float>(gpu_context_.width()) - vp.x;
+    vp.width = view_width() - vp.x;
     return vp;
 }
 
