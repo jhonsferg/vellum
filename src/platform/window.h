@@ -4,6 +4,7 @@
 /** @file
  *  @brief SDL window with automatic lifetime. */
 
+#include <array>
 #include <cstdint>
 #include <string_view>
 
@@ -47,6 +48,15 @@ class Window {
     /// @brief Makes the window fill the screen, keeping its bars.
     void maximize();
 
+    /// @brief Tells input methods where text is being written, so that they show
+    /// their composition there.
+    /// @param x Left of the line being edited, in window coordinates.
+    /// @param y Top of that line.
+    /// @param width Width of the line: the room the composition has.
+    /// @param height Height of the line.
+    /// @param cursor Distance from `x` to the text cursor.
+    void set_text_input_area(int x, int y, int width, int height, int cursor);
+
     /// @brief Makes the window visible; call once the first frame is presented.
     void show();
 
@@ -54,6 +64,7 @@ class Window {
     void destroy() noexcept;
 
     SDL_Window* window_ = nullptr;
+    std::array<int, 5> text_area_{};  // the last one told to the system
 };
 
 }  // namespace vellum::platform
