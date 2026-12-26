@@ -3,6 +3,7 @@
 
 #include <clocale>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <optional>
@@ -32,6 +33,15 @@ int export_and_exit(const std::string& input, const std::string& output, bool re
         return 1;
     }
     return 0;
+}
+
+// Started from the desktop there is no terminal to read: say it in a window too.
+// Scripted runs have nobody to close it.
+void report_fatal_error(const char* message) {
+    std::fprintf(stderr, "vellum: error fatal: %s\n", message);
+    if (std::getenv("VELLUM_SCRIPT") == nullptr) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "vellum", message, nullptr);
+    }
 }
 
 }  // namespace
@@ -78,7 +88,7 @@ int main(int argc, char** argv) {
         vellum::app::Application app(paths, remote_images);
         return app.run();
     } catch (const std::exception& e) {
-        std::fprintf(stderr, "vellum: error fatal: %s\n", e.what());
+        report_fatal_error(e.what());
         return 1;
     }
 }
