@@ -41,6 +41,12 @@ class Window {
     /// @return false if the queue is empty.
     bool poll_events(InputEvent& out_event);
 
+    /// @brief Pixels of the window for each unit of the interface: 1.5 with the screen
+    /// at 150 %. Everything this class takes or gives is in interface units.
+    [[nodiscard]] float content_scale() const;
+    /// @brief Size of the window without borders.
+    void size(int& width, int& height) const;
+
     /// @brief Gives the window a size, made to fit the screen, and centres it.
     /// @param width Wanted width, without borders; 0 keeps the current size.
     /// @param height Wanted height, without borders.
