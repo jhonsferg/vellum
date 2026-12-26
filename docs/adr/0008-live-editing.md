@@ -25,14 +25,16 @@ translates positions, and `DocumentRenderer` applies it.
 - Bullets, task boxes (ticked with a click), quotes with a bar and separators.
 - Tables, images alone on their line, `$$` formulas and diagrams are drawn by the preview
   layout and open whole when the cursor enters them.
-- Images and formulas between text, `<>` addresses and the commonest inline HTML. What cannot be
-  drawn stays as written.
-- Code blocks without fences, on their background; they are edited line by line.
+- Images and formulas between text (also `<img>` and images by reference), links by reference,
+  `<>` addresses and the commonest inline HTML. What cannot be drawn stays as written.
+- Emphasis, links and inline HTML that start on one line and end on another: each paragraph is
+  read as a whole and the result split back into its lines.
+- Code blocks, fenced (without their fences) or indented, on their background; they are edited
+  line by line.
 - Blocks inside quotes and lists.
 - Wrapped rows of a list item hang under its text.
 
 ## Still missing
 
-- HTML images (`<img>`) and reference-style images or links between text.
-- Indented (four-space) code blocks do not get the background of fenced ones.
-- Emphasis or HTML that starts on one line and ends on another.
+- An image cut in two by a line break stays as written.
+- Paragraphs over 16 KB are read line by line.
