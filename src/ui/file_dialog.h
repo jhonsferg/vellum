@@ -34,6 +34,8 @@ class FileDialog {
     /// @brief The chosen path, or "" on cancel.
     [[nodiscard]] std::optional<std::string> handle(const platform::InputEvent& event, float width,
                                                     float height);
+    /// @brief The field with the cursor in the last drawing.
+    [[nodiscard]] const std::optional<TextSpot>& text_spot() const { return spot_; }
     /// @brief Draws the chooser.
     void draw(SkCanvas* canvas, float width, float height, const render::Theme& theme) const;
     /// @brief Whether it is still appearing.
@@ -76,7 +78,8 @@ class FileDialog {
     int selected_ = -1;
     float scroll_ = 0.0F;
     float list_height_ = 0.0F;
-    std::string confirm_;  // file to be replaced
+    std::string confirm_;                   // file to be replaced
+    mutable std::optional<TextSpot> spot_;  // noted while drawing
     Part hover_ = Part::None;
     int hover_row_ = -1;
     Fade fade_;

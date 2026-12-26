@@ -38,6 +38,12 @@ void panel(SkCanvas* canvas, const SkRect& box, const render::Theme& theme,
 /// @brief Draws the highlight of an item.
 void highlight(SkCanvas* canvas, const SkRect& box, SkColor color, float radius = kItemRadius);
 
+/// @brief Where a text field is being written, for input methods.
+struct TextSpot {
+    SkRect field = SkRect::MakeEmpty();  ///< The line being written.
+    float caret = 0.0F;                  ///< Distance from its left to the cursor.
+};
+
 /// @brief Appearance of a floating element.
 class Fade {
    public:

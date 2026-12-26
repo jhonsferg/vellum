@@ -50,6 +50,8 @@ class CommandPalette {
     /// @brief Index (in the list given to open()) of the highlighted option.
     [[nodiscard]] std::optional<size_t> selected() const;
 
+    /// @brief The field with the cursor in the last drawing.
+    [[nodiscard]] const std::optional<TextSpot>& text_spot() const { return spot_; }
     /// @brief Draws the palette.
     void draw(SkCanvas* canvas, float width, float height, const render::Theme& theme);
     /// @brief Option under the point, according to the last drawing.
@@ -75,6 +77,7 @@ class CommandPalette {
     size_t first_ = 0;  // first visible row
     SkRect box_ = SkRect::MakeEmpty();
     Fade fade_;
+    std::optional<TextSpot> spot_;
 };
 
 }  // namespace vellum::ui

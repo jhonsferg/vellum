@@ -65,12 +65,6 @@ void Application::draw_frame(SkCanvas* canvas) {
             canvas, theme_, content_width(), vp.height, tab.text_buffer.content(),
             tab.cursor.position, tab.cursor.selection_anchor, cursor_visible_, tab.scroll_offset,
             find_bar_.visible() ? &edit_matches_ : nullptr, match_index_);
-        if (const auto& caret = document_renderer_.drawn_caret()) {
-            window_.set_text_input_area(static_cast<int>(vp.x), static_cast<int>(vp.y + caret->y()),
-                                        static_cast<int>(vp.width),
-                                        static_cast<int>(caret->height()),
-                                        static_cast<int>(caret->x()));
-        }
     }
     canvas->restore();
     if (split_visible()) {
@@ -152,6 +146,26 @@ void Application::draw_frame(SkCanvas* canvas) {
     }
     if (message_dialog_) {
         message_dialog_->draw(canvas, width, height, theme_);
+    }
+
+    // Input methods compose in whichever field has the keyboard.
+    std::optional<ui::TextSpot> spot;
+    if (file_dialog_) {
+        spot = file_dialog_->text_spot();
+    } else if (palette_.visible()) {
+        spot = palette_.text_spot();
+    } else if (find_bar_.focused()) {
+        spot = find_bar_.text_spot();
+    } else if (const auto& caret = document_renderer_.drawn_caret();
+               caret && chrome_.view_mode() != ui::ViewMode::Preview) {
+        spot = ui::TextSpot{SkRect::MakeXYWH(vp.x, vp.y + caret->y(), vp.width, caret->height()),
+                            caret->x()};
+    }
+    if (spot && !message_dialog_) {
+        window_.set_text_input_area(
+            static_cast<int>(spot->field.x()), static_cast<int>(spot->field.y()),
+            static_cast<int>(spot->field.width()), static_cast<int>(spot->field.height()),
+            static_cast<int>(spot->caret));
     }
     canvas->restore();
     tabs_moved_ = false;
