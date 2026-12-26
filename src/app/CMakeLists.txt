@@ -64,6 +64,9 @@ add_executable(vellum
   application_tabs.cpp
 )
 
+# The About box shows it.
+set_source_files_properties(application_edit.cpp PROPERTIES
+  COMPILE_DEFINITIONS VELLUM_VERSION="${PROJECT_VERSION}")
 if(VELLUM_ENABLE_SCRIPTING)
   target_sources(vellum PRIVATE script.cpp application_script.cpp)
   target_compile_definitions(vellum PRIVATE VELLUM_ENABLE_SCRIPTING=1)
