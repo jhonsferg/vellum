@@ -61,6 +61,12 @@ void Application::draw_frame(SkCanvas* canvas) {
             canvas, theme_, content_width(), vp.height, tab.text_buffer.content(),
             tab.cursor.position, tab.cursor.selection_anchor, cursor_visible_, tab.scroll_offset,
             find_bar_.visible() ? &edit_matches_ : nullptr, match_index_);
+        if (const auto& caret = document_renderer_.drawn_caret()) {
+            window_.set_text_input_area(static_cast<int>(vp.x), static_cast<int>(vp.y + caret->y()),
+                                        static_cast<int>(vp.width),
+                                        static_cast<int>(caret->height()),
+                                        static_cast<int>(caret->x()));
+        }
     }
     canvas->restore();
     if (split_visible()) {
