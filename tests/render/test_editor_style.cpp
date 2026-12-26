@@ -404,6 +404,91 @@ TEST_CASE("La vista en vivo reconoce imágenes y fórmulas entre texto", "[edito
     }
 }
 
+TEST_CASE("La vista en vivo entiende enlaces e imágenes por referencia e <img>", "[editor][live]") {
+    const std::vector<std::string_view> lines = {"[Logo Grande]: img/logo.png \"título\"",
+                                                 "[web]: <https://x.example/a>", "```",
+                                                 "[no]: dentro-de-codigo", "```"};
+    const render::LinkDefinitions links = render::link_definitions(lines);
+    REQUIRE(links.size() == 2);
+    CHECK(links.at("logo grande") == "img/logo.png");
+    CHECK(links.at("web") == "https://x.example/a");
+
+    const std::string_view images = "a ![uno][logo  grande] b ![Logo Grande][] c ![logo grande] d";
+    const render::LiveLine live = render::live_line(images, {}, false, true, {&links});
+    REQUIRE(live.objects.size() == 3);
+    for (const render::LiveObject& object : live.objects) {
+        CHECK(object.text == "img/logo.png");
+    }
+    const auto shown = [&](std::string_view line) {
+        return render::shown_text(line, render::live_line(line, {}, false, true, {&links}).marks);
+    };
+    CHECK(shown("ver [web] y [otra]") == "ver web y [otra]");
+    CHECK(shown("[web]: <https://x.example/a>").starts_with("[web]:"));
+    CHECK(shown("![uno][nada]") == "![uno][nada]");
+
+    const render::LiveLine html = render::live_line(
+        R"(x <img src="p.png" width="40" height='30' alt="p"> y <img alt="sin fuente">)", {},
+        false);
+    REQUIRE(html.objects.size() == 1);
+    CHECK(html.objects[0].text == "p.png");
+    CHECK(html.objects[0].width == 40.0F);
+    CHECK(html.objects[0].height == 30.0F);
+}
+
+TEST_CASE("La vista en vivo lleva el formato de una línea a otra", "[editor][live]") {
+    const std::vector<std::string_view> lines = {"una **frase que",
+                                                 "sigue** aquí y <b>esto",
+                                                 "también</b>.",
+                                                 "",
+                                                 "- un *elemento",
+                                                 "  que sigue*",
+                                                 "- otro*",
+                                                 "",
+                                                 "> cita `con",
+                                                 "> código` fin",
+                                                 "",
+                                                 "![partida",
+                                                 "](a.png) suelta*",
+                                                 "```",
+                                                 "**no",
+                                                 "```"};
+    const auto spans = render::paragraph_spans(lines, {});
+    render::MarkdownState state;
+    std::vector<std::string> shown;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        shown.push_back(render::shown_text(
+            lines[i],
+            render::live_line(lines[i], state, i == 0, true, {nullptr, spans[i].get()}).marks));
+        state = render::advance_markdown(lines[i], state, i == 0);
+    }
+    CHECK(shown[0] == "una frase que");
+    CHECK(shown[1] == "sigue aquí y esto");
+    CHECK(shown[2] == "también.");
+    CHECK(shown[4] == "\u2022 un elemento");
+    CHECK(shown[5] == "  que sigue");
+    CHECK(shown[6] == "\u2022 otro*");
+    CHECK(shown[8] == "cita con");
+    CHECK(shown[9] == "código fin");
+    CHECK(shown[11] == "![partida");  // an image cut in two stays as written
+    CHECK(shown[12] == "](a.png) suelta*");
+    CHECK(spans[14] == nullptr);
+}
+
+TEST_CASE("La vista en vivo reconoce el código indentado", "[editor][live]") {
+    const std::vector<std::string_view> lines = {"texto",    "    sigue el párrafo",
+                                                 "",         "    uno",
+                                                 "",         "    dos",
+                                                 "",         "fuera",
+                                                 "",         "- punto",
+                                                 "",         "  del punto",
+                                                 "",         "      código del punto",
+                                                 "# Título", "\tcon tabulador"};
+    const std::vector<bool> code = render::indented_code_lines(lines);
+    const std::vector<bool> expected = {false, false, false, true,  true,  true, false, false,
+                                        false, false, false, false, false, true, false, true};
+    CHECK(code == expected);
+}
+
 TEST_CASE("La vista en vivo sabe dónde cuelga el texto de una lista o cita", "[editor][live]") {
     CHECK(render::hanging_prefix("- uno") == 2);
     CHECK(render::hanging_prefix("  12. uno") == 6);
