@@ -185,6 +185,7 @@ class DocumentRenderer {
         Shaped shaped{};
         int block = -1;  // block of the live view it belongs to
         bool after_blank = true;
+        std::shared_ptr<const InlineSpans> joined{};  // set by its paragraph, or null
     };
     // A block already arranged with the layout of the preview.
     struct Rendered {
@@ -206,7 +207,8 @@ class DocumentRenderer {
     void layout_edit(const Theme& theme, float content_width, std::string_view text);
     [[nodiscard]] Shaped make_line(const Theme& theme, std::string_view content,
                                    const MarkdownState& state, bool first_line, bool hide,
-                                   bool after_blank = true) const;
+                                   bool after_blank = true,
+                                   const InlineSpans* joined = nullptr) const;
     /// @brief Lines [from, to] show as they are written.
     void activate(const Theme& theme, std::string_view text, size_t from, size_t to);
     void deactivate(const Theme& theme);
@@ -224,6 +226,7 @@ class DocumentRenderer {
     [[nodiscard]] size_t edit_line_of(size_t pos) const;
     [[nodiscard]] size_t edit_line_at(float y) const;
 
+    LinkDefinitions links_;
     std::vector<EditLine> edit_lines_;
     std::string edit_text_;
     float edit_width_ = 0.0F;
