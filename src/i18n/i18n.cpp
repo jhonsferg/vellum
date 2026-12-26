@@ -199,9 +199,8 @@ const std::unordered_map<std::string_view, const char*>& english() {
         {"Ctrl+E para escribir   ·   Ctrl+O para abrir un archivo",
          "Ctrl+E to write   ·   Ctrl+O to open a file"},
         {"Abrir documento", "Open document"},
-        {"vellum 0.1.0\nVisor y editor de Markdown nativo, dibujado por GPU.\nSkia, SDL3 y md4c.",
-         "vellum 0.1.0\nNative Markdown viewer and editor, drawn by the GPU.\nSkia, SDL3 and "
-         "md4c."},
+        {"Visor y editor de Markdown nativo, dibujado por GPU.\nSkia, SDL3 y md4c.",
+         "Native Markdown viewer and editor, drawn by the GPU.\nSkia, SDL3 and md4c."},
         {"No se pudo exportar", "Could not export"},
         {"No se pudo exportar ", "Could not export "},
         {"Aceptar", "OK"},
