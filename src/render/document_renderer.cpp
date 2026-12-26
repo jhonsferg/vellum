@@ -1481,9 +1481,13 @@ void DocumentRenderer::draw_edit(SkCanvas* canvas, const Theme& theme, float con
 
     // Asking for the cursor position opens its line: not done if it is in a drawn
     // block (while searching, what is open is the match).
-    if (cursor_visible && !drawn_as_block(edit_line_of(std::min(cursor_pos, text.size())))) {
-        canvas->drawRect(edit_caret_rect(theme, content_width, text, cursor_pos),
-                         fill(theme.chrome_accent_color));
+    drawn_caret_.reset();
+    if (!drawn_as_block(edit_line_of(std::min(cursor_pos, text.size())))) {
+        const SkRect caret = edit_caret_rect(theme, content_width, text, cursor_pos);
+        drawn_caret_ = caret.makeOffset(0.0F, -scroll_offset);
+        if (cursor_visible) {
+            canvas->drawRect(caret, fill(theme.chrome_accent_color));
+        }
     }
     canvas->restore();
 }
