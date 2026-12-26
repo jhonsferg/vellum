@@ -3,13 +3,47 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
+#include <optional>
 #include <utility>
+
+#include "render/html.h"
 
 namespace vellum::render {
 
 namespace {
 
 constexpr int kMaxNesting = 8;
+// A longer paragraph is read line by line: the search for closers is quadratic.
+constexpr size_t kMaxJoined = 16 * 1024;
+
+bool space(char c) { return c == ' ' || c == '\t' || c == '\n'; }
+
+// Labels compare without case and with runs of blanks as one space.
+std::string normalised(std::string_view label) {
+    std::string out;
+    bool gap = false;
+    for (const char c : label) {
+        if (space(c)) {
+            gap = !out.empty();
+            continue;
+        }
+        if (gap) {
+            out += ' ';
+            gap = false;
+        }
+        out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return out;
+}
+
+// The number at the start of an attribute such as width="120"; 0 for "50%".
+float pixels(std::string_view value) {
+    int out = 0;
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), out);
+    const bool percent = end != value.data() + value.size() && *end == '%';
+    return error == std::errc{} && !percent && out > 0 ? static_cast<float>(out) : 0.0F;
+}
 
 bool word(char c) {
     return std::isalnum(static_cast<unsigned char>(c)) != 0 ||
@@ -41,7 +75,7 @@ size_t matching(std::string_view text, size_t at, char open, char close) {
 
 // An URL or e-mail address as written between "<" and ">".
 bool is_address(std::string_view text) {
-    if (text.empty() || text.find_first_of(" \t<") != std::string_view::npos) {
+    if (text.empty() || text.find_first_of(" \t\n<") != std::string_view::npos) {
         return false;
     }
     if (text.starts_with("http://") || text.starts_with("https://") ||
@@ -64,7 +98,7 @@ Tag inline_tag(std::string_view inside) {
         {"b", kLiveBold},     {"strong", kLiveBold}, {"i", kLiveItalic},  {"em", kLiveItalic},
         {"del", kLiveStrike}, {"s", kLiveStrike},    {"code", kLiveCode}, {"kbd", kLiveCode},
         {"a", kLiveLink},     {"span", 0U},          {"u", 0U},           {"ins", 0U}};
-    const std::string_view name = inside.substr(0, inside.find_first_of(" \t"));
+    const std::string_view name = inside.substr(0, inside.find_first_of(" \t\n"));
     for (const auto& [known, flags] : kTags) {
         if (name == known) {
             return {known, flags};
@@ -89,7 +123,7 @@ size_t closing_tag(std::string_view line, size_t from, std::string_view name) {
             if (depth-- == 0) {
                 return at;
             }
-        } else if (!closes && (next == '>' || next == ' ')) {
+        } else if (!closes && (next == '>' || space(next))) {
             ++depth;
         }
     }
@@ -120,7 +154,7 @@ size_t closing_math(std::string_view line, size_t at, size_t n) {
 
 // The address inside "(url "title")" or "(<url>)".
 std::string_view destination(std::string_view inside) {
-    const size_t from = inside.find_first_not_of(' ');
+    const size_t from = inside.find_first_not_of(" \t\n");
     if (from == std::string_view::npos) {
         return {};
     }
@@ -128,13 +162,14 @@ std::string_view destination(std::string_view inside) {
     if (inside.starts_with('<')) {
         return inside.substr(1, inside.find('>') - 1);
     }
-    return inside.substr(0, inside.find(' '));
+    return inside.substr(0, inside.find_first_of(" \n"));
 }
 
 // Walks the text between markers; `line` arrives trimmed at `to`.
 class Inline {
    public:
-    Inline(std::string_view line, LiveLine& out) : line_(line), out_(out) {}
+    Inline(std::string_view line, InlineSpans& out, const LinkDefinitions* links)
+        : line_(line), out_(out), links_(links) {}
 
     void parse(size_t from, size_t to, unsigned flags, int depth) {
         const std::string_view line = line_.substr(0, to);
@@ -162,20 +197,34 @@ class Inline {
                 i = plain = close + n;
             } else if (c == '!' && i + 1 < to && line[i + 1] == '[') {
                 const size_t text = matching(line, i + 1, '[', ']');
-                const size_t end =
-                    text != std::string_view::npos && text + 1 < to && line[text + 1] == '('
-                        ? matching(line, text + 1, '(', ')')
-                        : std::string_view::npos;
-                const std::string_view source =
-                    end == std::string_view::npos
-                        ? std::string_view{}
-                        : destination(line.substr(text + 2, end - text - 2));
+                if (text == std::string_view::npos) {
+                    ++i;
+                    continue;
+                }
+                const std::string_view alt = line.substr(i + 2, text - i - 2);
+                size_t end = std::string_view::npos;
+                std::string_view source;
+                if (text + 1 < to && line[text + 1] == '(') {
+                    end = matching(line, text + 1, '(', ')');
+                    if (end != std::string_view::npos) {
+                        source = destination(line.substr(text + 2, end - text - 2));
+                    }
+                } else if (text + 1 < to && line[text + 1] == '[') {
+                    end = matching(line, text + 1, '[', ']');
+                    if (end != std::string_view::npos) {
+                        const std::string_view label = line.substr(text + 2, end - text - 2);
+                        source = defined(label.empty() ? alt : label);
+                    }
+                } else {
+                    end = text;
+                    source = defined(alt);
+                }
                 if (source.empty()) {
                     i = end != std::string_view::npos ? end + 1 : i + 1;
                     continue;
                 }
                 flush(i);
-                object({i, end + 1 - i, source, line.substr(i + 2, text - i - 2)});
+                object({i, end + 1 - i, std::string(source), std::string(alt)});
                 i = plain = end + 1;
             } else if (c == '$') {
                 const size_t n = run_of(line, i, '$');
@@ -185,7 +234,12 @@ class Inline {
                     continue;
                 }
                 flush(i);
-                object({i, close + n - i, line.substr(i + n, close - i - n), {}, true, n == 2});
+                object({i,
+                        close + n - i,
+                        std::string(line.substr(i + n, close - i - n)),
+                        {},
+                        true,
+                        n == 2});
                 i = plain = close + n;
             } else if (c == '[' && depth < kMaxNesting) {
                 const size_t text = matching(line, i, '[', ']');
@@ -196,6 +250,14 @@ class Inline {
                     } else if (line[text + 1] == '[') {
                         end = matching(line, text + 1, '[', ']');
                     }
+                }
+                // "[label]" alone is a link if the document defines the label.
+                // A definition line keeps its brackets.
+                const bool definition = text != std::string_view::npos && text + 1 < to &&
+                                        line[text + 1] == ':' && line.find_first_not_of(" >") == i;
+                if (end == std::string_view::npos && text != std::string_view::npos &&
+                    !definition && !defined(line.substr(i + 1, text - i - 1)).empty()) {
+                    end = text;
                 }
                 if (end == std::string_view::npos || text == i + 1) {
                     ++i;
@@ -221,6 +283,17 @@ class Inline {
                     i = plain = end + 1;
                     continue;
                 }
+                if (inside.starts_with("img") && inside.size() > 3 &&
+                    (space(inside[3]) || inside[3] == '/')) {
+                    if (auto image = image_tag(i, end)) {
+                        flush(i);
+                        object(*image);
+                        i = plain = end + 1;
+                    } else {
+                        i = end + 1;
+                    }
+                    continue;
+                }
                 const Tag tag = inline_tag(inside);
                 const size_t close = tag.name.empty() || depth >= kMaxNesting
                                          ? std::string_view::npos
@@ -237,7 +310,7 @@ class Inline {
                 i = plain = after;
             } else if (c == 'h' && (line.substr(i).starts_with("http://") ||
                                     line.substr(i).starts_with("https://"))) {
-                const size_t end = std::min(line.find_first_of(" \t<>)", i), to);
+                const size_t end = std::min(line.find_first_of(" \t\n<>)", i), to);
                 flush(i);
                 style(i, end, flags | kLiveLink);
                 i = plain = end;
@@ -285,7 +358,7 @@ class Inline {
     static size_t closing(std::string_view line, size_t at, size_t n) {
         const char c = line[at];
         const bool bad_length = c == '~' ? n != 2 : n > 3;
-        if (bad_length || at + n >= line.size() || line[at + n] == ' ' ||
+        if (bad_length || at + n >= line.size() || space(line[at + n]) ||
             (c == '_' && at > 0 && word(line[at - 1]))) {
             return std::string_view::npos;
         }
@@ -299,7 +372,7 @@ class Inline {
             } else if (line[i] == c) {
                 const size_t found = run_of(line, i, c);
                 const bool inside = c == '_' && i + found < line.size() && word(line[i + found]);
-                if (found == n && line[i - 1] != ' ' && !inside) {
+                if (found == n && !space(line[i - 1]) && !inside) {
                     return i;
                 }
                 i += found;
@@ -310,9 +383,77 @@ class Inline {
         return std::string_view::npos;
     }
 
+    // The address a label stands for, or empty.
+    [[nodiscard]] std::string_view defined(std::string_view label) const {
+        if (links_ == nullptr || label.empty() || label.starts_with('^')) {
+            return {};
+        }
+        const auto found = links_->find(normalised(label));
+        return found == links_->end() ? std::string_view{} : std::string_view(found->second);
+    }
+
+    // The image of the <img> tag between `from` and `end`, if it has a source.
+    [[nodiscard]] std::optional<LiveObject> image_tag(size_t from, size_t end) const {
+        for (const html::Token& token : html::tokenize(line_.substr(from, end + 1 - from))) {
+            if (token.kind == html::Token::Kind::Open && !token.attribute("src").empty()) {
+                LiveObject out{from, end + 1 - from, token.attribute("src"),
+                               token.attribute("alt")};
+                out.width = pixels(token.attribute("width"));
+                out.height = pixels(token.attribute("height"));
+                return out;
+            }
+        }
+        return std::nullopt;
+    }
+
     std::string_view line_;
-    LiveLine& out_;
+    InlineSpans& out_;
+    const LinkDefinitions* links_;
 };
+
+// The quote marks, bullet and task box a line starts with: where its text begins.
+struct Prefix {
+    size_t text = 0;  ///< First byte after them.
+    int quote = 0;    ///< Quote depth.
+    size_t quote_end = 0;
+    size_t bullet = std::string_view::npos;
+    bool task = false;
+};
+
+Prefix prefix_of(std::string_view line) {
+    Prefix out;
+    for (;;) {
+        const size_t next = line.find_first_not_of(' ', out.text);
+        if (next == std::string_view::npos || next - out.text > 3 || line[next] != '>') {
+            break;
+        }
+        out.text = next + 1 < line.size() && line[next + 1] == ' ' ? next + 2 : next + 1;
+        ++out.quote;
+    }
+    out.quote_end = out.text;
+    const size_t item = line.find_first_not_of(" \t", out.text);
+    if (item != std::string_view::npos && item + 1 < line.size() &&
+        std::string_view("-*+").find(line[item]) != std::string_view::npos &&
+        line[item + 1] == ' ') {
+        const std::string_view rest = line.substr(item + 2);
+        out.task = rest.size() >= 3 && rest[0] == '[' && rest[2] == ']' &&
+                   (rest[1] == ' ' || rest[1] == 'x' || rest[1] == 'X') &&
+                   (rest.size() == 3 || rest[3] == ' ');
+        out.bullet = item;
+        out.text = item + (out.task ? 5 : 1);
+    }
+    return out;
+}
+
+// "1. " or "1) " at `at`.
+bool numbered(std::string_view line, size_t at) {
+    size_t end = at;
+    while (end < line.size() && std::isdigit(static_cast<unsigned char>(line[end])) != 0) {
+        ++end;
+    }
+    return end > at && end + 1 < line.size() && (line[end] == '.' || line[end] == ')') &&
+           line[end + 1] == ' ';
+}
 
 bool is_rule(std::string_view line) {
     const size_t at = line.find_first_not_of(' ');
@@ -351,6 +492,51 @@ bool is_image(std::string_view line) {
            matching(text, close + 1, '(', ')') == text.size() - 1;
 }
 
+// Splits what was read in a joined paragraph back into its lines. `starts` and
+// `from` say where the piece of each line begins, in the joined text and in the line.
+void split(const InlineSpans& whole, const std::vector<std::string_view>& pieces,
+           const std::vector<size_t>& starts, const std::vector<size_t>& from,
+           std::vector<InlineSpans>& out) {
+    const auto line_of = [&](size_t at) {
+        return static_cast<size_t>(std::ranges::upper_bound(starts, at) - starts.begin()) - 1;
+    };
+    // An image or a formula cut by a line break stays as written.
+    std::vector<size_t> cut;
+    for (const LiveObject& object : whole.objects) {
+        const size_t k = line_of(object.offset);
+        const size_t local = object.offset - starts[k];
+        if (local + object.length > pieces[k].size()) {
+            cut.push_back(object.offset);
+            continue;
+        }
+        out[k].objects.push_back(object);
+        out[k].objects.back().offset = from[k] + local;
+    }
+    // Calls `add` with the part of [at, at + length) that falls in each line.
+    const auto parts = [&](size_t at, size_t length, const auto& add) {
+        for (size_t k = line_of(at); k < pieces.size() && starts[k] < at + length; ++k) {
+            const size_t a = std::max(at, starts[k]);
+            const size_t b = std::min(at + length, starts[k] + pieces[k].size());
+            if (b > a) {
+                add(k, from[k] + a - starts[k], b - a);
+            }
+        }
+    };
+    for (const HiddenMark& mark : whole.marks) {
+        if (std::ranges::find(cut, mark.start) != cut.end()) {
+            continue;
+        }
+        parts(mark.start, mark.length, [&](size_t k, size_t at, size_t length) {
+            out[k].marks.push_back({at, length, mark.opening, mark.instead});
+        });
+    }
+    for (const LiveStyle& style : whole.styles) {
+        parts(style.offset, style.length, [&](size_t k, size_t at, size_t length) {
+            out[k].styles.push_back({at, length, style.flags});
+        });
+    }
+}
+
 }  // namespace
 
 int heading_level(std::string_view line, const MarkdownState& state) {
@@ -367,7 +553,7 @@ int heading_level(std::string_view line, const MarkdownState& state) {
 }
 
 LiveLine live_line(std::string_view line, const MarkdownState& state, bool first_line,
-                   bool after_blank) {
+                   bool after_blank, const LineContext& context) {
     LiveLine out;
     if (state.comment || state.front_matter || (first_line && line == "---")) {
         return out;
@@ -397,15 +583,20 @@ LiveLine live_line(std::string_view line, const MarkdownState& state, bool first
     if (bare.starts_with("<!--") || bare.starts_with("|")) {
         return out;
     }
-    Inline text(line, out);
+    InlineSpans spans;
+    Inline text(line, spans, context.links);
+    const Prefix prefix = prefix_of(line);
+    const auto done = [&] {
+        out.marks = std::move(spans.marks);
+        out.styles = std::move(spans.styles);
+        out.objects = std::move(spans.objects);
+        return out;
+    };
     size_t at = 0;
     unsigned base = 0;
     // Quotes: each "> " disappears and a bar is drawn instead.
-    for (;;) {
-        const size_t next = line.find_first_not_of(' ', at);
-        if (next == std::string_view::npos || next - at > 3 || line[next] != '>') {
-            break;
-        }
+    while (at < prefix.quote_end) {
+        const size_t next = line.find('>', at);
         const size_t end = next + 1 < line.size() && line[next + 1] == ' ' ? next + 2 : next + 1;
         text.hide(at, end - at, true);
         at = end;
@@ -415,7 +606,7 @@ LiveLine live_line(std::string_view line, const MarkdownState& state, bool first
     if ((after_blank || out.quote > 0) && is_rule(line.substr(at))) {
         out.rule = true;
         text.hide(at, line.size() - at, true);
-        return out;
+        return done();
     }
     if (out.quote == 0) {
         if (const int level = heading_level(line, state); level > 0) {
@@ -427,30 +618,167 @@ LiveLine live_line(std::string_view line, const MarkdownState& state, bool first
                 text.hide(hash, rest - hash, true);
                 text.parse(rest, line.size(), kLiveHeading, 0);
             }
-            return out;
+            return done();
         }
     }
     // Bullets and task boxes.
-    const size_t item = line.find_first_not_of(" \t", at);
-    if (item != std::string_view::npos && item + 1 < line.size() &&
-        std::string_view("-*+").find(line[item]) != std::string_view::npos &&
-        line[item + 1] == ' ') {
-        const std::string_view rest = line.substr(item + 2);
-        const bool task = rest.size() >= 3 && rest[0] == '[' && rest[2] == ']' &&
-                          (rest[1] == ' ' || rest[1] == 'x' || rest[1] == 'X') &&
-                          (rest.size() == 3 || rest[3] == ' ');
-        const size_t length = task ? 5 : 1;
+    if (const size_t item = prefix.bullet; item != std::string_view::npos) {
+        const size_t length = prefix.task ? 5 : 1;
         // The editor draws the box on top: the character only makes room.
-        const std::string_view glyph = task ? "\u2610" : "\u2022";
+        const std::string_view glyph = prefix.task ? "\u2610" : "\u2022";
         text.hide(item, length, true, glyph);
-        text.style(item, item + length, base | (task ? kLiveBox : kLiveMarker));
-        if (task) {
+        text.style(item, item + length, base | (prefix.task ? kLiveBox : kLiveMarker));
+        if (prefix.task) {
             out.box = item + 3;
-            out.done = rest[1] != ' ';
+            out.done = line[item + 3] != ' ';
         }
         at = item + length;
     }
+    if (context.joined != nullptr) {
+        const InlineSpans& joined = *context.joined;
+        spans.marks.insert(spans.marks.end(), joined.marks.begin(), joined.marks.end());
+        spans.styles.insert(spans.styles.end(), joined.styles.begin(), joined.styles.end());
+        spans.objects = joined.objects;
+        return done();
+    }
     text.parse(at, line.size(), base, 0);
+    return done();
+}
+
+LinkDefinitions link_definitions(const std::vector<std::string_view>& lines) {
+    LinkDefinitions out;
+    MarkdownState state;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const bool outside = state.fence == '\0' && !state.comment && !state.front_matter;
+        state = advance_markdown(lines[i], std::move(state), i == 0);
+        const std::string_view line = lines[i].substr(prefix_of(lines[i]).quote_end);
+        const size_t open = line.find_first_not_of(' ');
+        if (!outside || open == std::string_view::npos || open > 3 || line[open] != '[') {
+            continue;
+        }
+        const size_t close = matching(line, open, '[', ']');
+        if (close == std::string_view::npos || close + 1 >= line.size() || line[close + 1] != ':') {
+            continue;
+        }
+        const std::string_view label = line.substr(open + 1, close - open - 1);
+        const std::string_view address = destination(line.substr(close + 2));
+        if (!label.empty() && !label.starts_with('^') && !address.empty()) {
+            out.try_emplace(normalised(label), address);  // the first one counts
+        }
+    }
+    return out;
+}
+
+std::vector<std::shared_ptr<const InlineSpans>> paragraph_spans(
+    const std::vector<std::string_view>& lines, const LinkDefinitions& links) {
+    std::vector<std::shared_ptr<const InlineSpans>> out(lines.size());
+    MarkdownState state;
+    // The paragraph being collected.
+    std::string joined;
+    std::vector<std::string_view> pieces;
+    std::vector<size_t> starts;
+    std::vector<size_t> from;
+    size_t first = 0;
+    int quote = 0;
+    const auto close = [&] {
+        if (pieces.size() > 1 && joined.size() <= kMaxJoined &&
+            joined.find_first_of("*_~`<[") != std::string::npos) {
+            InlineSpans whole;
+            Inline(joined, whole, &links).parse(0, joined.size(), quote > 0 ? kLiveQuote : 0U, 0);
+            std::vector<InlineSpans> parts(pieces.size());
+            split(whole, pieces, starts, from, parts);
+            for (size_t k = 0; k < parts.size(); ++k) {
+                out[first + k] = std::make_shared<const InlineSpans>(std::move(parts[k]));
+            }
+        }
+        joined.clear();
+        pieces.clear();
+        starts.clear();
+        from.clear();
+    };
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const std::string_view line = lines[i];
+        const bool outside = state.fence == '\0' && !state.comment && !state.front_matter &&
+                             !(i == 0 && line == "---");
+        const size_t list = state.list;
+        state = advance_markdown(line, std::move(state), i == 0);
+        const Prefix prefix = prefix_of(line);
+        const std::string_view body = trimmed(line.substr(prefix.quote_end));
+        const bool prose = outside && state.fence == '\0' && !body.empty() &&
+                           !body.starts_with("|") && !body.starts_with("<!--") &&
+                           !body.starts_with("$$") && !is_rule(body) && !is_delimiter_row(body) &&
+                           body.find_first_not_of('=') != std::string_view::npos;
+        if (!prose) {
+            close();
+            continue;
+        }
+        const size_t indent = line.find_first_not_of(' ', prefix.quote_end);
+        const bool heading = body.starts_with("#") && indent - prefix.quote_end <= 3;
+        const bool item = prefix.bullet != std::string_view::npos || numbered(line, indent);
+        const bool code = pieces.empty() && indent - prefix.quote_end >= list + 4;
+        if (item || heading || code || prefix.quote != quote) {
+            close();
+        }
+        if (heading || code) {
+            continue;
+        }
+        const size_t start = std::min(line.find_first_not_of(" \t", prefix.text), line.size());
+        if (pieces.empty()) {
+            first = i;
+            quote = prefix.quote;
+        } else {
+            joined += '\n';
+        }
+        starts.push_back(joined.size());
+        from.push_back(start);
+        pieces.push_back(line.substr(start));
+        joined += line.substr(start);
+    }
+    close();
+    return out;
+}
+
+std::vector<bool> indented_code_lines(const std::vector<std::string_view>& lines) {
+    std::vector<bool> out(lines.size(), false);
+    MarkdownState state;
+    bool may_start = true;  // code cannot interrupt a paragraph
+    bool inside = false;
+    size_t blanks = 0;  // empty lines since the last code line
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const bool outside = state.fence == '\0' && !state.comment && !state.front_matter &&
+                             !(i == 0 && lines[i] == "---");
+        const size_t list = state.list;
+        state = advance_markdown(lines[i], std::move(state), i == 0);
+        int depth = 0;
+        const std::string_view body = lines[i].substr(quote_prefix(lines[i], 8, depth));
+        const size_t text = body.find_first_not_of(" \t");
+        if (!outside) {
+            inside = false;
+            may_start = state.fence == '\0';  // just after a closing fence
+            continue;
+        }
+        if (text == std::string_view::npos) {
+            may_start = true;
+            ++blanks;
+            continue;
+        }
+        size_t columns = 0;
+        for (size_t c = 0; c < text; ++c) {
+            columns += body[c] == '\t' ? 4 - (columns % 4) : 1;
+        }
+        if (columns >= list + 4 && (may_start || inside)) {
+            out[i] = true;
+            // The empty lines in the middle belong to the block.
+            for (size_t j = i - blanks; inside && j < i; ++j) {
+                out[j] = true;
+            }
+            inside = true;
+        } else {
+            inside = false;
+            may_start = body[text] == '#';
+        }
+        blanks = 0;
+    }
     return out;
 }
 
