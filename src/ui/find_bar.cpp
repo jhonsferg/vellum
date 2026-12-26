@@ -91,6 +91,7 @@ bool FindBar::backspace() {
 
 void FindBar::draw(SkCanvas* canvas, const render::Theme& theme, float right, float top,
                    size_t current, size_t count) {
+    spot_.reset();
     if (!visible_) {
         return;
     }
@@ -128,6 +129,7 @@ void FindBar::draw(SkCanvas* canvas, const render::Theme& theme, float right, fl
         if (focus_ == part) {
             canvas->drawRect(SkRect::MakeXYWH(x + width + 1.0F, box.top() + 5.0F, 1.5F, 16.0F),
                              paint_of(theme.chrome_accent_color));
+            spot_ = TextSpot{box.makeOffset(left_, top_), x + width + 1.0F - box.left()};
         }
         canvas->restore();
     }
