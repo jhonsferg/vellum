@@ -168,10 +168,11 @@ void CommandPalette::draw(SkCanvas* canvas, float width, float height, const ren
     text(canvas, query_.empty() ? std::string_view(placeholder_) : std::string_view(query_), x,
          centered_baseline(input, middle), input,
          query_.empty() ? theme.muted_text_color : theme.heading_color);
-    canvas->drawRect(
-        SkRect::MakeXYWH(x + (query_.empty() ? -3.0F : text_width(input, query_) + 1.0F),
-                         middle - 9.0F, 1.5F, 18.0F),
-        fill(theme.chrome_accent_color));
+    const float caret = x + (query_.empty() ? -3.0F : text_width(input, query_) + 1.0F);
+    canvas->drawRect(SkRect::MakeXYWH(caret, middle - 9.0F, 1.5F, 18.0F),
+                     fill(theme.chrome_accent_color));
+    spot_ =
+        TextSpot{SkRect::MakeXYWH(box_.left(), middle - 9.0F, wide, 18.0F), caret - box_.left()};
     canvas->drawRect(SkRect::MakeXYWH(box_.left() + 1.0F, box_.top() + kField, wide - 2.0F, 1.0F),
                      fill(theme.popup_border_color));
 
