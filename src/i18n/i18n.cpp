@@ -157,10 +157,10 @@ const std::unordered_map<std::string_view, const char*>& english() {
         {"Editar", "Edit"},
         {"Pestaña", "Tab"},
         {"Sin título", "Untitled"},
-        {"No se pudo inicializar el contexto GPU (Vulkan/Ganesh) — ver stderr para el detalle del "
-         "paso que falló.",
-         "Could not initialize the GPU context (Vulkan/Ganesh); see stderr for the step that "
-         "failed."},
+        {"No se pudo iniciar la tarjeta gráfica. vellum necesita un controlador con Vulkan: "
+         "comprueba que está instalado y actualizado.",
+         "Could not start the graphics card. vellum needs a driver with Vulkan: check that it is "
+         "installed and up to date."},
         {"No se pudo parsear el documento Markdown.", "Could not parse the Markdown document."},
         {"\" tiene cambios sin guardar.", "\" has unsaved changes."},
         {"Cambios sin guardar", "Unsaved changes"},

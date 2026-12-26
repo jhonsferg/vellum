@@ -295,7 +295,7 @@ void Application::spell_action(int which) {
 }
 
 // Interface language: the chosen one or, with "system", that of the session.
-void Application::apply_language() {
+Language Application::configured_language() const {
     bool english = config_.language == "en";
     if (config_.language == "system") {
         int count = 0;
@@ -303,7 +303,11 @@ void Application::apply_language() {
         english =
             locales != nullptr && count > 0 && std::strcmp(locales.get()[0]->language, "es") != 0;
     }
-    const Language wanted = english ? Language::English : Language::Spanish;
+    return english ? Language::English : Language::Spanish;
+}
+
+void Application::apply_language() {
+    const Language wanted = configured_language();
     if (wanted == language()) {
         return;
     }

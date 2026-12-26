@@ -126,9 +126,13 @@ A [sample link](https://skia.org).
 Application::Application(const std::vector<std::string>& paths, bool remote_images)
     : window_("vellum", kDefaultWindowWidth, kDefaultWindowHeight), gpu_context_(window_) {
     if (!gpu_context_.valid()) {
+        // The settings are read later on, but the message must be in the user's language.
+        std::vector<std::string> warnings;
+        settings_.reload(warnings);
+        set_language(configured_language());
         throw std::runtime_error(
-            tr("No se pudo inicializar el contexto GPU (Vulkan/Ganesh) — ver stderr para el "
-               "detalle del paso que falló."));
+            tr("No se pudo iniciar la tarjeta gráfica. vellum necesita un controlador con "
+               "Vulkan: comprueba que está instalado y actualizado."));
     }
 
     // Downloads finish on another thread: set a flag and wake the loop.

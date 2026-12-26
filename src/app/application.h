@@ -27,6 +27,7 @@
 #include "editor/search.h"
 #include "editor/spelling.h"
 #include "editor/table.h"
+#include "i18n/i18n.h"
 #include "platform/input.h"
 #include "platform/window.h"
 #include "render/document_renderer.h"
@@ -157,6 +158,7 @@ class Application {
     // --- Spell checker (application_tools.cpp) ---
     void apply_spelling();
     void apply_language();
+    [[nodiscard]] Language configured_language() const;
     void set_interface_language(const std::string& language);
     void set_spelling(const std::string& language);
     void find_spelling_dictionaries();
