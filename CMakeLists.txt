@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 cmake_minimum_required(VERSION 3.24)
 
-project(vellum VERSION 0.1.0 LANGUAGES C CXX)
+include(cmake/Version.cmake)
+project(vellum VERSION ${VELLUM_VERSION} LANGUAGES C CXX)
 if(WIN32)
   enable_language(RC)
 endif()
