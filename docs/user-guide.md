@@ -136,8 +136,7 @@ rewritten in another style.
 - Tables, images on their own line, `$$` formulas and diagrams are drawn, and open as source when
   the cursor enters them.
 
-Not yet shown formatted: HTML `<img>` and reference-style images between text, and formatting
-that starts on one line and ends on another.
+Not yet shown formatted: an image whose text is cut in two by a line break.
 
 ## Finding things
 
